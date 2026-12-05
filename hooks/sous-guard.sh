@@ -137,6 +137,9 @@ _sous_rule_id() {
     *"git checkout, restore or switch that discards"*) _sous_id='git-discard' ;;
     *"git reset --hard discards"*) _sous_id='git-reset-hard' ;;
     *"gh auth token prints"*) _sous_id='gh-token' ;;
+    *"force-deletes the main or master branch"*) _sous_id='branch-delete-main' ;;
+    *"deletes a git ref through the GitHub API"*) _sous_id='gh-ref-delete' ;;
+    *"gh pr merge --admin bypasses branch protection"*) _sous_id='gh-admin-merge' ;;
     *"too long to check"*) _sous_id='too-long' ;;
     *"internal error checking this command"*) _sous_id='internal-error' ;;
     *) _sous_id='other' ;;
@@ -543,6 +546,37 @@ _sous_match() {
       return 1
     fi
   done
+
+  # 5b. The default branch and branch protection, outside git push: force-deleting
+  #     main or master locally, deleting any ref through the GitHub API (as a
+  #     delete push would), and an admin merge that skips required checks.
+  local re_branch='(^|[^[:alnum:]_-])git[[:space:]]+([^|;&]*[[:space:]=])?branch(([[:blank:]]+[^[:space:];&|]+)*)'
+  rest="$norm"
+  [[ $norm == *branch* ]] || rest=""
+  while [[ -n $rest && $rest =~ $re_branch ]]; do
+    args=" ${BASH_REMATCH[3]} "
+    _sous_cut "$rest" "${BASH_REMATCH[0]}"; rest="$_sous_r"
+    if [[ $args =~ [[:space:]](main|master|refs/heads/main|refs/heads/master)[[:space:]] ]] &&
+       { [[ $args =~ [[:space:]]-[[:alpha:]]*D ]] ||
+         { [[ $args =~ [[:space:]](-[[:alpha:]]*d|--del[a-z]*) ]] && [[ $args =~ [[:space:]](-[[:alpha:]]*f|--for[a-z]*) ]]; }; }; then
+      echo "BLOCKED (sous): git branch -D force-deletes the main or master branch. Ask the user."
+      return 1
+    fi
+  done
+  local re_ghapi='(^|[^[:alnum:]_.-])([^[:space:];&|()]*/)?gh[[:space:]]+([^|;&]*[[:space:]])?api(([[:space:]]+[^|;&[:space:]]+)*)'
+  if [[ $norm == *api* && $norm =~ $re_ghapi ]]; then
+    args=" ${BASH_REMATCH[4]} "
+    if [[ $args == *git/refs/* ]] &&
+       [[ $args =~ [[:space:]](-X[[:space:]]*|--method[[:space:]=]+)[dD][eE][lL][eE][tT][eE][[:space:]] ]]; then
+      echo "BLOCKED (sous): gh api -X DELETE deletes a git ref through the GitHub API, like a delete push. Ask the user."
+      return 1
+    fi
+  fi
+  local re_ghadmin='(^|[^[:alnum:]_.-])([^[:space:];&|()]*/)?gh[[:space:]]+([^|;&]*[[:space:]])?pr[[:space:]]+merge([[:space:]]+[^|;&[:space:]]+)*[[:space:]]+--admin([[:space:]]|$)'
+  if [[ $norm == *--admin* && $norm =~ $re_ghadmin ]]; then
+    echo "BLOCKED (sous): gh pr merge --admin bypasses branch protection and required checks. Ask the user."
+    return 1
+  fi
 
   # 6. Secrets: per command segment, any mention of a secrets path, unless the
   #    segment's program only lists or stats it. Case-insensitive (macOS and
