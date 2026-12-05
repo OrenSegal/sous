@@ -32,6 +32,24 @@ claude plugin install brigade@sous
 
 Then copy `templates/config.yaml` to `.brigade/config.yaml` in your repo and fill in the commands each stack really uses.
 
+## Fast gates before commit
+
+sous ships [`hooks/fast-gates.sh`](../../hooks/fast-gates.sh), a PreToolUse hook on Bash. Before each `git commit` and `git push`, it runs the `fast` command of each stack in `.brigade/config.yaml`. A failing command blocks the call (exit 2) and gives the agent the output. A command whose program is not installed (for example `swiftlint` on Linux) does not run: the hook adds a "not run here" note and lets the call through. It does not run `verify`.
+
+Keep each `fast` value on one line. The hook reads only lines that match `^\s+fast:`, so a folded or multi-line value does not run.
+
+Copy it into a repo and register it in `.claude/settings.json`:
+
+```bash
+mkdir -p .claude/hooks && cp <sous>/hooks/fast-gates.sh .claude/hooks/
+```
+
+```json
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/fast-gates.sh", "timeout": 180}]}]}}
+```
+
+`sous install` and this plugin do not register it. `bash tests/fast-gates.test.sh` (from the sous root) prints `fast-gates: 14 passed, 0 failed`: commit and push pass on a clean tree, a failing `fast` blocks with exit 2, other commands never run the gates, a missing program gives the note with exit 0, and these docs keep the one-line rule.
+
 ## How a task runs
 
 1. `/brigade:route` names the workflow (feature, bug fix, refactor, UI, API, migration, research, audit, release) and the stacks it touches.

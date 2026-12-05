@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `hooks/fast-gates.sh`: a PreToolUse hook on Bash that runs each `fast` command of `.brigade/config.yaml` before `git commit` and `git push`, and blocks (exit 2) when one fails. A missing program gives a "not run here" note, not a block. Repos copy it from here; `sous install` and the plugin's `hooks.json` do not register it. `bash tests/fast-gates.test.sh` prints `fast-gates: 14 passed, 0 failed`. It runs on bash 3.2, so it reads the config without `mapfile`.
 - New plugin `brigade` (`plugins/brigade`): a routing table of model tiers, roles and workflow pipelines, four role agents whose models the tests hold to that table, a `route` skill, verify ladders for iOS, web, API and data, and `retro`, `compound` and `writing-skills` vendored from compound-engineering and superpowers (MIT, commits pinned in its NOTICE).
 - `SOUS_PUSH=ask` (set in `settings.json` `env`): a force, mirror or delete push gets `permissionDecision: ask` instead of a block, so the user approves it in the prompt rather than running it with `!`. The block is still logged; every other rule still blocks. Unset, nothing changes.
 - Customize without forking: `.claude/hooks/sous.rules` adds project blocks (`block <name> <ERE>`) and lifts one guard rule for one whole-command shape (`allow <rule-id> <ERE>`). Only the user can write it, since the template's deny rule and the tamper check keep the agent out. `tamper`, `sous-accept`, `sous-record` and `too-long` never lift. Doctor lists the file's lines and fails on any the guard would skip.

@@ -1,0 +1,34 @@
+# Commands that prove work is done. Source: .github/workflows/ci.yml (jobs test, plugins, marketplace).
+# .claude/hooks/fast-gates.sh runs each `fast` before git commit and git push.
+# Keep each `fast` on one line: the hook reads only lines that match `^\s+fast:`.
+# ruff and Claude Code carry the versions CI pins (ruff 0.17.4 via pipx in `test`,
+# 0.17.5 from requirements-dev.txt in `plugins`, Claude Code 2.1.322); uvx and npx fetch them.
+stacks:
+  sous:
+    setup: python3 -m pip install -q pytest==9.2.0
+    fast: shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh evals/*/setup.sh && uvx ruff@0.17.4 check bin/sous lib && python3 -m py_compile bin/sous lib/*.py && python3 bin/sous marketplace-check --offline
+    verify: bash tests/sous-guard.test.sh && bash tests/adversarial.test.sh && bash tests/rules.test.sh && bash tests/tests-ran.test.sh && bash tests/tests-weakened.test.sh && bash tests/fast-gates.test.sh && bash tests/install.test.sh && bash tests/gate.test.sh && bash tests/fleet.test.sh && bash tests/lib.test.sh && bash tests/ssot.test.sh
+  plugin-manifests:
+    fast: npx -y @anthropic-ai/claude-code@2.1.322 --version >/dev/null && for t in . .claude-plugin/plugin.json .claude-plugin/marketplace.json commands agents skills mods/handoff plugins/*/; do npx -y @anthropic-ai/claude-code@2.1.322 plugin validate "$t" --strict || exit 1; done
+    verify: npx -y @anthropic-ai/claude-code@2.1.322 plugin test mods/handoff && npx -y @anthropic-ai/claude-code@2.1.322 plugin test plugins/blast-shield
+  evals:
+    verify: for s in evals/*/setup.sh; do d=$(mktemp -d); (cd "$d" && sh "$OLDPWD/$s" && if [ -d tests ]; then python3 -m pytest -q; fi) || exit 1; done
+  cited:
+    setup: cd plugins/cited && python -m pip install -r requirements-dev.txt
+    fast: cd plugins/cited && uvx ruff@0.17.5 check . && shellcheck bin/cited
+    verify: cd plugins/cited && python -m pytest tests -v
+  deuce:
+    setup: cd plugins/deuce && python -m pip install -r requirements-dev.txt
+    fast: cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck bin/deuce evals/*/setup.sh
+    verify: cd plugins/deuce && python -m pytest tests -v
+  scoped:
+    setup: cd plugins/scoped && npm ci
+    verify: cd plugins/scoped && npm test
+  blast-shield:
+    verify: cd plugins/blast-shield && node test/verify.mjs
+  architecture-lint:
+    fast: cd plugins/architecture-lint && shellcheck architecture-lint.sh tests/run.sh
+    verify: cd plugins/architecture-lint && ./tests/run.sh
+  brigade:
+    fast: cd plugins/brigade && shellcheck tests/run.sh
+    verify: cd plugins/brigade && ./tests/run.sh

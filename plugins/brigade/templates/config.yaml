@@ -1,4 +1,7 @@
 # Copy to <repo-root>/.brigade/config.yaml and edit. Every key is optional.
+# sous's hooks/fast-gates.sh runs each `fast` before git commit and git push,
+# and blocks the call when one fails. Keep each `fast` on one line: the hook
+# reads only lines that match `^\s+fast:`, so a folded (>) or block (|) value does not run.
 
 glossary: CONCEPTS.md
 standards: CODING_STANDARDS.md
