@@ -16,11 +16,11 @@
       "source": {
         "source": "github",
         "repo": "OrenSegal/cited",
-        "ref": "main",
-        "sha": "62b75591a67ab05f478b589007acc04bd39ccc0a"
+        "ref": "v0.5.1",
+        "sha": "697f94a675a7199efaf90016e37d8b9929ac58d6"
       },
       "description": "Re-fetches every cited source and flags claims whose words, numbers or names are not on the page.",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "author": {
         "name": "Oren Segal"
       },

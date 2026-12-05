@@ -202,11 +202,9 @@ has moved past the pin and prints the new sha. A pinned tag that moves fails.
   (383523 bytes), against 84 files (508510 bytes) at fdb80a7 just before it.
 - With `ref: main`, a sous user gets the pinned sha, not cited's `main`, until
   someone bumps `sha`. A release tag on cited would make the pin easier to read.
-- The pin stays at 62b7559 (cited `main`) for now. cited 0.5.1 (version bump
-  and the `hosted/` move) is on cited's branch, not on `main`, and not tagged.
-  When the owner merges it and tags `v0.5.1`, the pin moves to that tag: set
-  `ref` to `v0.5.1` and `sha` to the commit the tag names. A tag that moves
-  then fails `marketplace-check`.
+- The pin is at tag `v0.5.1` (697f94a, cited `main`): `ref` is `v0.5.1` and
+  `sha` is the commit the tag names. 697f94a has the version bump and the
+  `hosted/` move. A tag that moves fails `marketplace-check`.
 
 **Evidence.** 5b6346e (OrenSegal/cited) and fc23966 (sous); the resync in
 [PR #42](https://github.com/OrenSegal/sous/pull/42); the "Moved" banners in
