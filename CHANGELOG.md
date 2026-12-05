@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `fleet --cross-verify` is not merged: 0 of 89 overlapping PR pairs in three repos passed alone and failed together (95% CI 0.0-4.1%). docs/decisions.md, entry 7, keeps the numbers and the branch name.
 - README: the quickstart is three commands (clone, install, doctor). The five-layer plugin list that repeated the toolkit table row for row is gone, as is a third copy of the `--vendor` rule. The plugin paragraph now names all seven slash commands. `doctor` and `compile` in a project with no harness print the exact install command to run.
 - Added `sous constraints` (extract / audit / --hook): rules stated in chat are re-injected after compaction, and audit measures violations after compaction.
 - Added `sous plugin-drift`: measures exec-surface changes shipped without a version bump. Across 87 public marketplaces, 3.2% are never bumped (139 of 4361; repo-bootstrap 95% CI 1.3–5.0%), but 64.7% land in a commit with no bump (2822 of 4361; `docs/plugin-drift-results.csv`, TOTAL row).

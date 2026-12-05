@@ -204,3 +204,35 @@ has moved past the pin and prints the new sha. A pinned tag that moves fails.
 OrenSegal/scoped (#16) and OrenSegal/deuce (#9). Footprint: `claude plugin
 install cited@sous` (Claude Code 2.1.322) in a temporary HOME, then `find . -type f
 | wc -l` and `du -sb .` in the install path.
+
+## 7. No `fleet --cross-verify` until a semantic conflict shows up
+
+**Context.** Two agents can change different files and still break each
+other: each branch passes its checks alone and fails when both merge. Branch
+`ws/cross-verify` (23453dc, 52d702c) built `sous fleet --cross-verify`. It
+merges the active branches in pairs in a scratch clone and runs the
+`.brigade/config.yaml` checks. A `--history` mode replays pull requests that
+were open at the same time.
+
+**Measurement.** In rootcause, liner-notes and shelfie `website/`, 0 of 89
+overlapping PR pairs passed alone and failed together (95% Wilson CI
+0.0-4.1%). 55 of 89 pairs (62%) had a textual conflict, which git already
+reports. Only 31 pairs passed alone and merged cleanly: 0 of 31 (CI
+0.0-11.0%). Source: `docs/cross-verify.md` on that branch (52d702c).
+
+**Decision.** Do not merge it. Keep the branch.
+
+**Alternatives considered and why rejected.**
+- Merge it as a `fleet` option: 600 lines in `lib/`, 234 lines of tests and a
+  new CI step for a failure that was not seen once in 89 pairs. Each run
+  costs one full check run per branch and per pair.
+- Merge only the live check and move `--history` to `scripts/`: the live
+  check is most of the code and has the same missing evidence.
+
+**Consequences.** sous does not detect pairs that pass alone and fail
+together. Revisit when a real case occurs, or when a larger replay (more
+repos, more than 31 clean pairs) puts the upper bound of the CI above a rate
+worth one check run per pair. To revive it, merge `ws/cross-verify`.
+
+**Evidence.** Branch `ws/cross-verify` (23453dc, 52d702c); the Wilson upper
+bound for 0 of 89 at 95% is 3.84 / (89 + 3.84) = 0.041.
