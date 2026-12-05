@@ -481,7 +481,7 @@ repo="$(cd "$HERE/.." && pwd)"
 plug() { printf '{"version": 2, "plugins": {"sous@sous": [{"scope": "user", "installPath": "%s"%s}]}}\n' "$repo" "${1:-}" > "$h3/.claude/plugins/installed_plugins.json"; }
 asplug() { env -u CI -u GITHUB_ACTIONS HOME="$h3" python3 "$SOUS" "$@"; }
 says() { # $1 pattern, rest = sous args run as the plugin user
-  local pat="$1"; shift; asplug "$@" | grep -q "$pat"; }
+  local pat="$1"; shift; asplug "$@" | grep "$pat" >/dev/null; }
 plug
 v1="$WORK/viaplugin"; mkdir -p "$v1"
 expect "install with the plugin names it" 0 says "guard comes from plugin sous@sous" install "$v1"
