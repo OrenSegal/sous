@@ -47,6 +47,8 @@ Usage:
                                                        (T: agents, cursor or copilot); prints unless --write
   sous marketplace-check [REPO] [--offline] [--timeout=S]
                                                        verify each pinned plugin ref resolves to its sha
+  sous plugin-drift REPO_DIR... [--json|--csv]        share of plugin updates in git history that change
+                                                       hooks, bin/, MCP or shell with no version bump
   sous --version
 
 --ios adds the Xcode toolchain exclusions (xcodebuild nests its own sandbox and
@@ -88,6 +90,7 @@ sys.path.insert(0, SOUS_LIB)
 import sous_blocks  # noqa: E402
 import sous_compile  # noqa: E402
 import sous_lint  # noqa: E402
+import sous_plugin_drift  # noqa: E402
 import sous_scan  # noqa: E402
 
 SOUS_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -2563,6 +2566,8 @@ def main(argv):
         print(f"sous {SOUS_VERSION}")
         return 0
     cmd, rest = argv[0], argv[1:]
+    if cmd == "plugin-drift":  # takes many directories; parses its own arguments
+        return sous_plugin_drift.main(rest)
     if cmd not in OPTIONS:
         return usage(f"unknown command {cmd}")
     opts, pos, args = {}, [], iter(rest)

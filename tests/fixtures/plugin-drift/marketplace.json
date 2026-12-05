@@ -1,0 +1,8 @@
+{
+  "name": "drift-fixture",
+  "owner": {"name": "fixture"},
+  "plugins": [
+    {"name": "alpha", "source": "./plugins/alpha"},
+    {"name": "beta", "source": "./plugins/beta"}
+  ]
+}
