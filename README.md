@@ -9,8 +9,8 @@ For anyone who lets a coding agent run Bash in a repo they care about:
 
 ```bash
 git clone https://github.com/OrenSegal/sous ~/.sous
-~/.sous/bin/sous install /path/to/project   # add --dry-run to only look; uninstall reverses it
-~/.sous/bin/sous doctor  /path/to/project   # check that each layer holds
+~/.sous/cli/sous install /path/to/project   # add --dry-run to only look; uninstall reverses it
+~/.sous/cli/sous doctor  /path/to/project   # check that each layer holds
 ```
 
 ![The sous guard blocking rm -rf, a force push and a .env read, and letting git status through](docs/demo.svg)
@@ -41,12 +41,12 @@ recorded.
 flowchart LR
   CC["Claude Code session"] -->|"every Bash call"| G["hooks/sous-guard.sh (PreToolUse)"]
   G -->|"reason + redacted command"| LOG["~/.claude/sous/blocks.tsv"]
-  CLI["bin/sous: install, doctor, gate, fleet, lint, compile, accept"] --> LIB["lib/sous_*.py"]
+  CLI["cli/sous: install, doctor, gate, fleet, lint, compile, accept"] --> LIB["lib/sous_*.py"]
   CLI -->|"writes from templates/"| SET[".claude/settings.json: deny, ask, sandbox"]
   SET --> CC
   CLI -->|"report, gate"| LOG
-  CLI -->|"gate"| TR["bin/tests-ran"]
-  CLI -->|"gate"| TW["bin/tests-weakened"]
+  CLI -->|"gate"| TR["cli/tests-ran"]
+  CLI -->|"gate"| TW["cli/tests-weakened"]
   MKT[".claude-plugin/marketplace.json"] --> PL["plugins/: blast-shield, scoped, deuce, architecture-lint, brigade"]
   MKT -->|"github source, pinned sha"| CITED["OrenSegal/cited"]
 ```
@@ -60,7 +60,7 @@ These are plain CLIs that read files, logs and git, so any agent, CI job or
 person can run them:
 
 - `deuce` (`plugins/deuce/bin/deuce`; Python 3.10+ and git, standard library only)
-- `tests-ran` and `tests-weakened` (`bin/`), and `sous gate`, which checks a
+- `tests-ran` and `tests-weakened` (`cli/`), and `sous gate`, which checks a
   branch with both before merge
 - `sous compile --to=agents|cursor|copilot`, which writes the deny rules into
   `AGENTS.md`, `.cursor/rules/sous.mdc` or `.github/copilot-instructions.md`
@@ -137,8 +137,8 @@ It also ships the [`test-audit`](skills/test-audit/SKILL.md) skill, which gates
 new tests on the behavior they prove and makes deletions show evidence, the
 [`prune-tests`](skills/prune-tests/SKILL.md) skill, which deletes or rewrites
 tests that guard no behavior, and
-[`tests-ran`](bin/tests-ran), which exits 1 when a test log shows zero executed
-tests, and [`tests-weakened`](bin/tests-weakened), which reads a diff and flags
+[`tests-ran`](cli/tests-ran), which exits 1 when a test log shows zero executed
+tests, and [`tests-weakened`](cli/tests-weakened), which reads a diff and flags
 the edit that made the tests pass: deleted, skipped, loosened (`== 42` to
 `is not None`), commented out, cut short by an early `return`, replaced by a
 dummy, moved out of the test directory, or ignored in test config. It is a
@@ -258,9 +258,9 @@ it, use a clone and `--vendor`:
 
 ```bash
 git clone https://github.com/OrenSegal/sous ~/.sous
-~/.sous/bin/sous install /path/to/project --dry-run   # see what changes
-~/.sous/bin/sous install /path/to/project --vendor
-~/.sous/bin/sous doctor  /path/to/project
+~/.sous/cli/sous install /path/to/project --dry-run   # see what changes
+~/.sous/cli/sous install /path/to/project --vendor
+~/.sous/cli/sous doctor  /path/to/project
 ```
 
 A project that already has a copy and now has the plugin runs the guard twice;
@@ -283,8 +283,8 @@ instead of retrying outside it (`sandbox.allowUnsandboxedCommands: false`).
 The plugin carries the guard hook, a `SessionStart` check, the commands
 `/sous:install`, `/sous:doctor`, `/sous:report`, `/sous:gate`, `/sous:fleet`,
 `/sous:lint` and `/sous:compile`, the `sous-reviewer` agent, `test-audit`,
-`prune-tests` and `tests-ran`. Its commands call the plugin's own `bin/sous`,
-so they work whether or not `bin/` is on your PATH. The check is silent when
+`prune-tests` and `tests-ran`. Its commands call the plugin's own `cli/sous`,
+by path, so they need nothing on your PATH. The check is silent when
 layers 3 and 5 are present and the plugin is current, and says nothing in a
 folder with no `.git` or `.claude`. A plugin can't set permissions or the
 sandbox, so run `/sous:install` once per project.
@@ -293,9 +293,9 @@ sandbox, so run `/sous:install` once per project.
 
 ```bash
 git -C ~/.sous pull
-~/.sous/bin/sous upgrade   /path/to/project   # refresh the guard copy, add new defaults
-~/.sous/bin/sous uninstall /path/to/project --dry-run
-~/.sous/bin/sous uninstall /path/to/project
+~/.sous/cli/sous upgrade   /path/to/project   # refresh the guard copy, add new defaults
+~/.sous/cli/sous uninstall /path/to/project --dry-run
+~/.sous/cli/sous uninstall /path/to/project
 ```
 
 `upgrade` removes nothing. `uninstall` reverses only what the manifest says

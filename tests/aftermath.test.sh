@@ -6,7 +6,7 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FX="$HERE/fixtures/aftermath"
-SOUS="$HERE/../bin/sous"
+SOUS="$HERE/../cli/sous"
 fail=0
 
 PYTHONPATH="$HERE/../lib" FX="$FX" python3 - <<'PY' || fail=1

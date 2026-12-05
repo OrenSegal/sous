@@ -87,8 +87,8 @@ sous ships the same check as a script, for CI and for wrappers:
 
 ```bash
 <test command> 2>&1 | tee test.log
-~/.sous/bin/tests-ran test.log           # exit 1 if zero tests executed
-~/.sous/bin/tests-ran --min 40 test.log  # or below a floor you set
+~/.sous/cli/tests-ran test.log           # exit 1 if zero tests executed
+~/.sous/cli/tests-ran --min 40 test.log  # or below a floor you set
 ```
 
 It reads the five formats above and counts skipped tests as not executed.
@@ -96,7 +96,7 @@ It reads the five formats above and counts skipped tests as not executed.
 To check a diff for the other way tests go quiet, deletion, skips and fewer assertions:
 
 ```bash
-~/.sous/bin/tests-weakened origin/main   # exit 1 lists each finding
+~/.sous/cli/tests-weakened origin/main   # exit 1 lists each finding
 ```
 
 ## Output

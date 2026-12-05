@@ -1031,6 +1031,9 @@ def install(root, ios, strict, dry_run, verb="install", vendor=False, unvendor_c
     print(f"sous {verb} -> {root}{tags}")
     for n in notes:
         print("  " + n)
+    moved = stale_path_note()
+    if moved:
+        print("  " + moved)
     if dry_run:
         print(f"  next: nothing was written; apply it with: {sous_cmd()} {verb} {shlex.quote(root)}"
               + (" --strict" if strict else "") + (f" --profile {','.join(profiles)}" if profiles else ""))
@@ -1857,7 +1860,7 @@ def doctor(root, ios, strict, mode, profiles=()):
 def sous_cmd():
     """How to call this sous in a printed hint: `sous` when that name on PATH is
     this file, else its full path (a plugin's bin/ is not always on PATH)."""
-    me = os.path.join(SOUS_ROOT, "bin", "sous")
+    me = os.path.join(SOUS_ROOT, "cli", "sous")
     found = shutil.which("sous")
     return "sous" if found and os.path.realpath(found) == os.path.realpath(me) else shlex.quote(me)
 
@@ -1901,6 +1904,21 @@ def plugin_staleness():
     return None
 
 
+def stale_path_note():
+    """A PATH entry for the old layout (sous lived in bin/): X/bin with no sous,
+    where X/cli/sous and X/hooks/sous-guard.sh exist. After `git pull` in a clone, the
+    shell says only "command not found"; this names the fix."""
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        d = d.rstrip("/")
+        if os.path.basename(d) != "bin" or os.path.exists(os.path.join(d, "sous")):
+            continue
+        top = os.path.dirname(d)
+        if all(os.path.isfile(os.path.join(top, *f)) for f in (("cli", "sous"), ("hooks", "sous-guard.sh"))):
+            new = os.path.join(top, "cli")
+            return f"sous: your PATH has {d}, but sous moved to {new}. Change that PATH entry to {new}."
+    return None
+
+
 def check(root, hook=False):
     """Fast path for the SessionStart hook: presence of layers 3 and 5, and
     whether this plugin install is behind.
@@ -1936,9 +1954,9 @@ def check(root, hook=False):
             gaps.append("bypass mode still allowed in ~/.claude/settings.json")
         if gaps:
             lines.append("sous: missing " + ", ".join(gaps) + f". Run {doctor} for detail, {install} to fix.")
-    stale = plugin_staleness()
-    if stale:
-        lines.append(stale)
+    for note in (plugin_staleness(), stale_path_note()):
+        if note:
+            lines.append(note)
     if not lines:
         return 0
     text = "\n".join(lines)
@@ -2044,8 +2062,8 @@ doctor --strict asks for a fresh probe whenever permissions or sandbox change.
 
 # --- gate and fleet: git worktrees, the block log, test logs ----------------
 
-TESTS_RAN = os.path.join(SOUS_ROOT, "bin", "tests-ran")
-TESTS_WEAKENED = os.path.join(SOUS_ROOT, "bin", "tests-weakened")
+TESTS_RAN = os.path.join(SOUS_ROOT, "cli", "tests-ran")
+TESTS_WEAKENED = os.path.join(SOUS_ROOT, "cli", "tests-weakened")
 GATE_ACK = "sous-gate-ack"      # in the worktree's git dir: when blocks were last reviewed
 TEST_LOG = "sous-test.log"      # in the worktree's git dir, unless --test-log or SOUS_TEST_LOG
 # A linked worktree checks out tracked files only; these can silently differ from
@@ -2108,7 +2126,7 @@ def resolve_base(cwd, base):
 
 
 def tests_ran(log, minimum=None):
-    """bin/tests-ran on log: (exit code, its message). With no minimum, the count."""
+    """cli/tests-ran on log: (exit code, its message). With no minimum, the count."""
     if minimum is None:
         res = subprocess.run(["bash", "-c", '. "$1"; tests_ran_count "$2"', "_", TESTS_RAN, log],
                              capture_output=True, text=True)
@@ -2652,6 +2670,10 @@ def main(argv):
     if cmd == "aftermath":
         return aftermath(pos, opts)
     default = SOUS_ROOT if cmd == "marketplace-check" else os.getcwd()
+    if cmd == "check" and opts.get("--hook") and not pos:
+        # The SessionStart hook passes no directory: a plugin hook command may
+        # name no variable but ${CLAUDE_PLUGIN_ROOT}, so read the project here.
+        default = os.environ.get("CLAUDE_PROJECT_DIR") or default
     root = os.path.realpath(os.path.expanduser(pos[0]) if pos else default)
     if cmd in NEEDS_DIR and not os.path.isdir(root):
         return usage(f"no such directory: {root}")

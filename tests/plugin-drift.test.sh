@@ -5,7 +5,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOUS="${SOUS_BIN:-$HERE/../bin/sous}"
+SOUS="${SOUS_BIN:-$HERE/../cli/sous}"
 FIX="$HERE/fixtures/plugin-drift"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1
 trap 'rm -rf "$WORK"' EXIT

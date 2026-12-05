@@ -477,6 +477,8 @@ check 0 '"${CLAUDE_PLUGIN_ROOT}/bin/sous" doctor .'
 # --- sous uninstall switches the harness off: also the user's word.
 check 2 'sous uninstall .'
 check 2 'python3 ~/.sous/bin/sous uninstall'
+check 2 'python3 ~/.sous/cli/sous uninstall'
+check 2 '"${CLAUDE_PLUGIN_ROOT}/cli/sous" accept .'
 check 0 'sous upgrade .'
 check 0 'sous doctor'
 check 0 'git log --grep="sous accept"'

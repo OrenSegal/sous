@@ -1,5 +1,5 @@
 line-length = 120
-extend-include = ["bin/sous"]
+extend-include = ["cli/sous"]
 
 [lint]
 select = ["E", "F", "W", "B"]

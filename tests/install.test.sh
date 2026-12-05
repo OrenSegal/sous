@@ -5,7 +5,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOUS="$HERE/../bin/sous"
+SOUS="$HERE/../cli/sous"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1  # macOS bare mktemp ignores TMPDIR
 trap 'rm -r "$WORK"' EXIT
 export CI=1   # skip user-scope checks: this host's ~/.claude is not under test
@@ -521,6 +521,7 @@ c1="$WORK/check-proj"; mkdir -p "$c1/.git"
 expect "hook output is JSON with a user message" 0 sh -c 'env -u CI HOME="$1" python3 "$2" check --hook "$3" | python3 -c "import json,sys; d=json.load(sys.stdin); assert \"/sous:install\" in d[\"systemMessage\"]; assert d[\"hookSpecificOutput\"][\"hookEventName\"] == \"SessionStart\""' _ "$WORK/emptyhome" "$SOUS" "$c1"
 c2="$WORK/check-scratch"; mkdir -p "$c2"
 expect "a folder that is not a project gets no nag" 0 sh -c '[ -z "$(env -u CI HOME="$1" python3 "$2" check --hook "$3")" ]' _ "$WORK/emptyhome" "$SOUS" "$c2"
+expect "with no directory the hook reads CLAUDE_PROJECT_DIR, not the cwd" 0 sh -c 'cd "$4" && env -u CI HOME="$1" CLAUDE_PROJECT_DIR="$3" python3 "$2" check --hook | grep -q /sous:install' _ "$WORK/emptyhome" "$SOUS" "$c1" "$c2"
 now_iso() { python3 -c 'import datetime; print(datetime.datetime.now(datetime.timezone.utc).isoformat())'; }
 h5="$WORK/home5"; mkdir -p "$h5/.claude/plugins" "$WORK/mkt5/.claude-plugin"
 printf '{"version": 2, "plugins": {"sous@sous": [{"scope": "user", "installPath": "%s"}]}}\n' "$repo" > "$h5/.claude/plugins/installed_plugins.json"
@@ -621,6 +622,9 @@ expect "bad --timeout" 64 python3 "$SOUS" marketplace-check --timeout=0
 expect "install names what each new block holds" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" install "$p" --dry-run | grep -q "add permissions: [0-9]* deny, [0-9]* ask"' _ "$WORK" "$SOUS"
 expect "a dry run ends with the command that applies it" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" install "$p" --dry-run | tail -1 | grep -q "next: nothing was written; apply it with: .* install "' _ "$WORK" "$SOUS"
 expect "doctor before install names the exact install command" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" doctor "$p" | grep -q "no harness here yet: run .*sous install $p"' _ "$WORK" "$SOUS"
+mkdir -p "$WORK/oldsous/cli" "$WORK/oldsous/hooks" && touch "$WORK/oldsous/cli/sous" "$WORK/oldsous/hooks/sous-guard.sh"
+expect "a PATH entry for the old bin/ layout names the new one (install)" 0 sh -c 'p=$(mktemp -d) && PATH="$1/oldsous/bin:$PATH" HOME="$1" python3 "$2" install "$p" --dry-run | grep -q "sous moved to $1/oldsous/cli"' _ "$WORK" "$SOUS"
+expect "...and in the SessionStart check" 0 sh -c 'p=$(mktemp -d) && mkdir "$p/.git" && PATH="$1/oldsous/bin:$PATH" HOME="$1" python3 "$2" check "$p" | grep -q "Change that PATH entry to $1/oldsous/cli"' _ "$WORK" "$SOUS"
 expect "bare sous is a short start guide" 0 sh -c 'out=$(python3 "$1"); [ "$(printf "%s\n" "$out" | wc -l)" -le 12 ] && echo "$out" | grep -q "sous install DIR --dry-run" && echo "$out" | grep -q "sous CMD --help"' _ "$SOUS"
 expect "sous --help still prints everything" 0 sh -c 'python3 "$1" --help | grep -q "^Exit codes"' _ "$SOUS"
 expect "sous doctor --help prints doctor usage, exit 0" 0 sh -c 'out=$(python3 "$1" doctor --help) && echo "$out" | grep -q "^  sous doctor" && ! echo "$out" | grep -q "sous install"' _ "$SOUS"

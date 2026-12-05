@@ -20,7 +20,7 @@
       "Bash(python -m pytest tests *)",
       "Bash(python3 -m pip install -q pytest==9.2.0)",
       "Bash(python3 -m py_compile *)",
-      "Bash(python3 bin/sous marketplace-check --offline)",
+      "Bash(python3 cli/sous marketplace-check --offline)",
       "Bash(shellcheck *)",
       "Bash(uvx ruff@0.17.4 check *)",
       "Bash(uvx ruff@0.17.5 check *)"

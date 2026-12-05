@@ -7,7 +7,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOUS="$HERE/../bin/sous"
+SOUS="$HERE/../cli/sous"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1  # macOS bare mktemp ignores TMPDIR
 trap 'chmod -R u+w "$WORK"; rm -r "$WORK"' EXIT
 export HOME="$WORK/home" CI=1 SOUS_LOG="$WORK/blocks.tsv"

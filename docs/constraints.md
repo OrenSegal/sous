@@ -57,7 +57,7 @@ Each rule keeps its source: the user turn number, the record index, the record `
 - `SessionStart` with matcher `compact`: the hook prints `hookSpecificOutput.additionalContext` with the rules and their source sentences.
 - `PreCompact`: the hook prints the rules as plain text. Claude Code gives `PreCompact` stdout to the summary step as instructions.
 
-The hook reads `transcript_path` from the hook input. It uses only the standard library. On the 6 MB main transcript here, `bin/sous constraints --hook` takes 260 to 340 ms of wall time (3 runs, other tests running). The module alone takes about 55 ms. It exits 0 on all errors and prints nothing. The `hooks.json` command also ends with `|| true`.
+The hook reads `transcript_path` from the hook input. It uses only the standard library. On the 6 MB main transcript here, `cli/sous constraints --hook` takes 260 to 340 ms of wall time (3 runs, other tests running). The module alone takes about 55 ms. It exits 0 on all errors and prints nothing. The `hooks.json` command also ends with `|| true`.
 
 `PostCompact` has no decision control and no documented `additionalContext`. sous does not use it.
 
@@ -70,7 +70,7 @@ The audit marks each `system` record with `subtype: compact_boundary` as a bound
 The fixture `tests/fixtures/constraints/compacted.jsonl` is synthetic. It has 4 rules, 1 compaction and 4 breaks after it:
 
 ```
-$ bin/sous constraints audit tests/fixtures/constraints/compacted.jsonl
+$ cli/sous constraints audit tests/fixtures/constraints/compacted.jsonl
   violations before compaction: 0/2 (0.0%)
   violations after compaction:  4/5 (80.0%)
 ```
@@ -78,7 +78,7 @@ $ bin/sous constraints audit tests/fixtures/constraints/compacted.jsonl
 Real transcripts in this container (1 main session with 2 compactions, 13 subagent transcripts):
 
 ```
-$ bin/sous constraints audit /root/.claude/projects/
+$ cli/sous constraints audit /root/.claude/projects/
 sous constraints audit: 14 transcript(s), 2 compacted, 3 boundary(ies)
   constraints extracted: 1
   tool calls after a constraint: 33 (0 after a compaction)
@@ -93,7 +93,7 @@ sous constraints audit: 14 transcript(s), 2 compacted, 3 boundary(ies)
 The number for the question needs the owner's own transcripts. Run on the laptop:
 
 ```
-bin/sous constraints audit ~/.claude/projects/
+cli/sous constraints audit ~/.claude/projects/
 ```
 
 ## Limits

@@ -1,12 +1,15 @@
 {
   "name": "sous",
   "version": "0.4.0",
-  "description": "The parts of the sous harness a plugin can carry: the sous-guard PreToolUse hook for Bash, the test-audit and prune-tests skills, and tests-ran for zero-test greens. Permissions, the sandbox and ask gates live in settings.json, which a plugin can't set, so run `sous install` for those.",
+  "description": "Guardrails for coding agents. A Bash guard hook blocks deletes, force-pushes and secret reads, including the spellings deny rules miss. Skills and checks catch test runs that ran nothing or went green by weakening tests.",
   "author": {
     "name": "Oren Segal"
   },
   "homepage": "https://github.com/OrenSegal/sous",
   "repository": "https://github.com/OrenSegal/sous",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/OrenSegal/sous#readme",
+  "supportUrl": "https://github.com/OrenSegal/sous/issues",
   "license": "MIT",
   "keywords": [
     "harness",

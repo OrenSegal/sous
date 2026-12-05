@@ -6,7 +6,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOUS="$HERE/../bin/sous"
+SOUS="$HERE/../cli/sous"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1  # macOS bare mktemp ignores TMPDIR
 trap 'chmod -R u+w "$WORK"; rm -r "$WORK"' EXIT
 export HOME="$WORK/home" CI=1
@@ -104,7 +104,7 @@ g checkout -q -b local-only; green
 expect "branch with no upstream fails" 1 gate
 seen "no upstream named" "FAIL +pushed.*upstream"
 
-# --- Tests really ran (bin/tests-ran reads the log).
+# --- Tests really ran (cli/tests-ran reads the log).
 fixture nolog
 rm "$(logpath "$R")"
 expect "no test log fails" 1 gate
@@ -122,7 +122,7 @@ mv "$(logpath "$R")" "$WORK/elsewhere.log"
 expect "--test-log=FILE" 0 gate --test-log="$WORK/elsewhere.log"
 expect "SOUS_TEST_LOG" 0 env SOUS_TEST_LOG="$WORK/elsewhere.log" sh -c 'cd "$1" && python3 "$2" gate' _ "$R" "$SOUS"
 
-# --- Tests not weakened against the base (bin/tests-weakened from the merge base).
+# --- Tests not weakened against the base (cli/tests-weakened from the merge base).
 fixture weakened
 g rm -q tests/test_a.py; g commit -qm "drop the test"; g push -q; green
 expect "a deleted test fails" 1 gate

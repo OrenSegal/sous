@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Table tests for bin/tests-ran: each case is a test log on stdin, the count
+# Table tests for cli/tests-ran: each case is a test log on stdin, the count
 # tests-ran should read from it, and the exit code at the default floor of 1.
 # The zero rows are the point: logs that say "succeeded" and ran nothing.
 # Runs on bash 3.2 (no mapfile / declare -A).
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOOL="${SOUS_TESTS_RAN:-$HERE/../bin/tests-ran}"  # override to test another revision
+TOOL="${SOUS_TESTS_RAN:-$HERE/../cli/tests-ran}"  # override to test another revision
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1  # macOS bare mktemp ignores TMPDIR
 trap 'rm -r "$WORK"' EXIT
 pass=0

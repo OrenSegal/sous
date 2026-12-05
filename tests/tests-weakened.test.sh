@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Table tests for bin/tests-weakened: each case is a unified diff on stdin, whether
+# Table tests for cli/tests-weakened: each case is a unified diff on stdin, whether
 # the tool should flag it (exit 1) or not (exit 0), and a word its output must
 # contain. The "clean" rows matter as much as the flagged ones: a rename, an
 # extra assertion and an edit to non-test code are not weakening.
@@ -7,7 +7,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOOL="${SOUS_TESTS_WEAKENED:-$HERE/../bin/tests-weakened}"
+TOOL="${SOUS_TESTS_WEAKENED:-$HERE/../cli/tests-weakened}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1
 trap 'rm -r "$WORK"' EXIT
 pass=0

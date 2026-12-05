@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: shellcheck
         if: runner.os == 'Linux'
-        run: shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh evals/*/setup.sh
+        run: shellcheck -S warning hooks/*.sh cli/tests-ran cli/tests-weakened docs/demo.sh tests/*.sh evals/*/setup.sh
       - name: eval scaffolds build and their fixture tests pass
         if: runner.os == 'Linux'
         run: |
@@ -30,7 +30,7 @@ jobs:
           done
       - name: ruff
         if: runner.os == 'Linux'
-        run: pipx run ruff==0.17.4 check bin/sous lib
+        run: pipx run ruff==0.17.4 check cli/sous lib
       - name: which bash runs the suites
         run: command -v bash && bash --version | head -1
       - name: guard table
@@ -76,7 +76,7 @@ jobs:
         if: runner.os == 'macOS'
         run: /bin/bash tests/aftermath.test.sh && /bin/bash tests/plugin-drift.test.sh
       - name: python syntax
-        run: python3 -m py_compile bin/sous lib/*.py
+        run: python3 -m py_compile cli/sous lib/*.py
       - name: validate plugin
         if: runner.os == 'Linux'
         run: |
@@ -146,9 +146,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: shape (offline, blocking)
-        run: python3 bin/sous marketplace-check --offline
+        run: python3 cli/sous marketplace-check --offline
       - name: pinned refs resolve to their shas (network failure only warns)
         run: |
-          rc=0; python3 bin/sous marketplace-check || rc=$?
+          rc=0; python3 cli/sous marketplace-check || rc=$?
           if [ "$rc" -eq 75 ]; then echo "::warning::marketplace-check could not reach a remote; pins not verified"; exit 0; fi
           exit "$rc"

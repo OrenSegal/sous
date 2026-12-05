@@ -11,7 +11,7 @@ Every behavior change starts as a test that fails:
 - **A false positive** gets a `check 0 '<command>'` row the same way.
 - **A known gap** the guard can't close stays a `check 0` row under `KNOWN_GAP`, and SECURITY.md lists it.
 - **A `hooks/fast-gates.sh` change** gets a `check` row in `tests/fast-gates.test.sh`.
-- **A `sous` change** gets a case in `tests/install.test.sh` (`gate.test.sh` / `fleet.test.sh` for those commands) that fails against the old `bin/sous`. A new gate check is one `@gate_check` function in `bin/sous` plus its cases in `tests/gate.test.sh`. New features with no need for sous's settings helpers go in `lib/sous_<name>.py` as pure functions with a case in `tests/lib.test.sh`; `bin/sous` keeps only the glue.
+- **A `sous` change** gets a case in `tests/install.test.sh` (`gate.test.sh` / `fleet.test.sh` for those commands) that fails against the old `cli/sous`. A new gate check is one `@gate_check` function in `cli/sous` plus its cases in `tests/gate.test.sh`. New features with no need for sous's settings helpers go in `lib/sous_<name>.py` as pure functions with a case in `tests/lib.test.sh`; `cli/sous` keeps only the glue.
 
 A test that passes before the fix doesn't prove the fix.
 
@@ -32,8 +32,8 @@ bash tests/fleet.test.sh
 bash tests/aftermath.test.sh     # synthetic transcripts, one fixture per class
 bash tests/plugin-drift.test.sh  # synthetic marketplace git histories
 bash tests/constraints.test.sh    # chat rules: extract, compaction hook, audit
-shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh
-ruff check bin/sous lib           # settings in ruff.toml
+shellcheck -S warning hooks/*.sh cli/tests-ran cli/tests-weakened docs/demo.sh tests/*.sh
+ruff check cli/sous lib           # settings in ruff.toml
 claude plugin validate . --strict
 claude plugin eval . --scaffold --allow-tools Bash --runs 3   # optional: real sessions with a no-plugin baseline, costs money; CI only builds the scaffolds
 ```

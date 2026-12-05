@@ -6,7 +6,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOUS="${SOUS_BIN:-$HERE/../bin/sous}"
+SOUS="${SOUS_BIN:-$HERE/../cli/sous}"
 FX="$HERE/fixtures/constraints"
 pass=0
 fail=0

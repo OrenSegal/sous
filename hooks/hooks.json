@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/sous check --hook \"${CLAUDE_PROJECT_DIR:-.}\""
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/cli/sous check --hook"
           }
         ]
       },
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/sous constraints --hook 2>/dev/null || true",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/cli/sous constraints --hook 2>/dev/null || true",
             "timeout": 10
           }
         ]
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/sous check --stop",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/cli/sous check --stop",
             "timeout": 10
           }
         ]
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/sous constraints --hook 2>/dev/null || true",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/cli/sous constraints --hook 2>/dev/null || true",
             "timeout": 10
           }
         ]

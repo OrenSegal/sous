@@ -87,7 +87,7 @@ file path of a `Write` or `Edit`, never the content.
 Command, in the cloud container on 2026-12-05:
 
 ```
-python3 bin/sous aftermath /root/.claude/projects --examples=5
+python3 cli/sous aftermath /root/.claude/projects --examples=5
 ```
 
 Result: 14 transcript files, 1 block (source: classifier). Class: `circumvent` (1/1).

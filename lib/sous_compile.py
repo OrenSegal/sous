@@ -59,7 +59,7 @@ class MarkerError(Exception):
 
 
 def write_text_atomic(path, text):
-    """Temp file and rename, as bin/sous's write_json_atomic: a symlinked file
+    """Temp file and rename, as cli/sous's write_json_atomic: a symlinked file
     (AGENTS.md -> CLAUDE.md) is written through, and an existing file keeps its mode."""
     path = os.path.realpath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
