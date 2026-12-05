@@ -7,7 +7,11 @@ and each commit that touches it, it asks two things:
         of the marketplace entry, a file a hook or server command names (and code
         files next to it), or a command, agent or skill that runs shell
         (an inline !`cmd`, or a changed tool request that names Bash)
-  bump  did the version change, in plugin.json or in the marketplace entry
+  bump  did the version change: the plugin.json version, or the marketplace entry's
+        version only when plugin.json has none. Claude Code keys updates on the
+        plugin.json version and ignores a marketplace-only bump when plugin.json has
+        one; a plugin with no version at all is keyed by commit and gets every change,
+        so it is reported as its own class ("tracks HEAD"), not as unbumped
 A release is the run of a plugin's updates up to and including a commit that bumps
 its version; the updates after the last bump form an open release. An exec change
 "has a bump" when its release closes with one (git keeps no push record, so the
@@ -218,12 +222,18 @@ class PluginState:
         return self.pj is not None or bool(self.mk)
 
     def version(self):
-        return (_dict(self.pj).get("version"), tuple(str(e.get("version")) for e in self.mk))
+        """The version the client keys on: plugin.json's, else the marketplace entry's, else None."""
+        v = _dict(self.pj).get("version")
+        if v is not None:
+            return str(v)
+        mk = [str(e.get("version")) for e in self.mk if e.get("version") is not None]
+        return None if not mk else mk[0] if len(mk) == 1 else "|".join(mk)
 
     def exec_decl(self):
         """The exec keys of plugin.json and of the marketplace entries, for comparison."""
-        decl = sorted(json.dumps([k, d[k] if k == "hooks" else server_shapes(d[k])], sort_keys=True, default=str)
-                      for d in [_dict(self.pj)] + self.mk for k in EXEC_KEYS if d.get(k) is not None)
+        # a set: the same declaration copied from the marketplace entry into plugin.json runs nothing new
+        decl = sorted({json.dumps([k, d[k] if k == "hooks" else server_shapes(d[k])], sort_keys=True, default=str)
+                       for d in [_dict(self.pj)] + self.mk for k in EXEC_KEYS if d.get(k) is not None})
         return "\n".join(decl)  # only declared values: an entry that adds no exec key changes nothing
 
     def load_config(self, blobs, commit, root):
@@ -362,9 +372,8 @@ def _walk(repo, history, blobs):
                 if k:
                     kinds.add(k)
             v_old, v_new = before.version(), after.version()
-            bump = (v_old[0] != v_new[0] and v_new[0] is not None) or \
-                (v_old[1] != v_new[1] and any(v != "None" for v in v_new[1]))
-            versioned = v_old[0] is not None or any(v != "None" for v in v_old[1])
+            bump = v_new is not None and v_new != v_old
+            versioned = v_old is not None
             # a commit that only edits a version (plugin.json or the entry) or the entry's text is a release
             # event, not an update: some repos bump every plugin on every commit
             meta = {k: v for k, v in _dict(after.pj).items() if k != "version"} != \
@@ -433,8 +442,8 @@ def repo_bootstrap(pairs, rounds=2000, seed=0):
 
 def summarize(result):
     """Counts for one analyzed repo."""
-    s = {"plugins": len(result["plugins"]), "plugins_updated": 0, "plugins_exec": 0, "plugins_exec_unbumped": 0,
-         "updates": 0, "exec": 0, "exec_unbumped": 0, "exec_unbumped_commit": 0, "exec_unbumped_1d": 0, "releases": 0,
+    s = {"plugins": len(result["plugins"]), "plugins_updated": 0, "plugins_exec": 0,
+         "updates": 0, "exec": 0, "uexec": 0, "plugins_uexec": 0, "releases": 0,
          "releases_exec": 0, "releases_exec_unbumped": 0, "kinds": {k: 0 for k in KINDS},
          "kinds_unbumped": {k: 0 for k in KINDS}, "vexec": 0, "vexec_unbumped": 0, "vexec_unbumped_commit": 0,
          "vexec_unbumped_1d": 0, "plugins_vexec": 0, "plugins_vexec_unbumped": 0}
@@ -445,19 +454,18 @@ def summarize(result):
         s["plugins_updated"] += bool(recs)
         s["updates"] += len(recs)
         s["exec"] += len(ex)
-        s["exec_unbumped"] += sum(not u["release_bumped"] for u in ex)
-        s["exec_unbumped_commit"] += sum(not u["bump"] for u in ex)
-        s["exec_unbumped_1d"] += sum(u["lag"] is None or u["lag"] > DAY for u in ex)
         s["plugins_exec"] += bool(ex)
         vex = [u for u in ex if u["versioned"]]
+        uex = [u for u in ex if not u["versioned"]]  # tracks HEAD: the client delivers every change
+        s["uexec"] += len(uex)
+        s["plugins_uexec"] += bool(uex)
         s["vexec"] += len(vex)
         s["vexec_unbumped"] += sum(not u["release_bumped"] for u in vex)
         s["vexec_unbumped_commit"] += sum(not u["bump"] for u in vex)
         s["vexec_unbumped_1d"] += sum(u["lag"] is None or u["lag"] > DAY for u in vex)
         s["plugins_vexec"] += bool(vex)
         s["plugins_vexec_unbumped"] += any(not u["release_bumped"] for u in vex)
-        s["plugins_exec_unbumped"] += any(not u["release_bumped"] for u in ex)
-        for u in ex:
+        for u in vex:
             for k in u["kinds"]:
                 s["kinds"][k] += 1
                 s["kinds_unbumped"][k] += not u["release_bumped"]
@@ -466,7 +474,7 @@ def summarize(result):
             release.append(u)
             if (u["bump"] or u is events[-1]) and any(x["content"] for x in release):
                 s["releases"] += 1
-                if any(x["kinds"] for x in release):
+                if any(x["kinds"] and x["versioned"] for x in release):
                     s["releases_exec"] += 1
                     s["releases_exec_unbumped"] += not u["bump"]
             if u["bump"]:
@@ -495,7 +503,7 @@ def _pct(k, n):
 
 
 CSV_COLS = ("repo", "url", "first_commit", "last_commit", "updates_from", "updates_to", "commits", "plugins",
-            "plugins_updated", "updates", "exec", "exec_unbumped", "vexec", "vexec_unbumped",
+            "plugins_updated", "updates", "exec", "uexec", "plugins_uexec", "vexec", "vexec_unbumped",
             "vexec_unbumped_commit", "vexec_unbumped_1d", "plugins_vexec", "plugins_vexec_unbumped",
             "releases_exec", "releases_exec_unbumped", "external_entries")
 
@@ -537,11 +545,11 @@ def report(results, errors, total):
                f"{_pct(t['vexec_unbumped_1d'], t['vexec'])}")
     out.append(f"    plugins that shipped one: {t['plugins_vexec_unbumped']} of {t['plugins_vexec']} = "
                f"{_pct(t['plugins_vexec_unbumped'], t['plugins_vexec'])}")
-    out.append(f"  all exec changes (unversioned plugins too) with no bump in their release: {t['exec_unbumped']} of "
-               f"{t['exec']} = {_pct(t['exec_unbumped'], t['exec'])}")
+    out.append(f"  unversioned (tracks HEAD; gets every change), not counted above: {t['uexec']} exec changes "
+               f"in {t['plugins_uexec']} plugins")
     out.append(f"  releases with an exec change that never closed with a bump: {t['releases_exec_unbumped']} of "
                f"{t['releases_exec']} = {_pct(t['releases_exec_unbumped'], t['releases_exec'])}")
-    out.append("  by kind (exec updates / no bump in release): " + ", ".join(
+    out.append("  by kind (versioned exec updates / no bump in release): " + ", ".join(
         f"{k} {t['kinds'][k]}/{t['kinds_unbumped'][k]}" for k in KINDS))
     return "\n".join(out)
 
@@ -576,11 +584,18 @@ def main(argv):
     last = max((r["updates_to"] for r in results), default=0)
     k, n = total.get("vexec_unbumped", 0), total.get("vexec", 0)
     lo, hi = wilson(k, n)
-    boot = repo_bootstrap([(r["summary"]["vexec_unbumped"], r["summary"]["vexec"]) for r in results])
+    boots = {key: repo_bootstrap([(r["summary"][key], r["summary"]["vexec"]) for r in results])
+             for key in ("vexec_unbumped", "vexec_unbumped_commit", "vexec_unbumped_1d")}
+    boot = boots["vexec_unbumped"]
     headline = {"versioned_exec_updates": n, "no_bump_in_release": k, "share": k / n if n else None,
                 "ci95": [lo, hi], "ci95_repo_bootstrap": boot, "repos": len(results),
                 "plugins": total.get("plugins", 0),
                 "plugins_with_versioned_exec_update": total.get("plugins_vexec", 0),
+                "no_bump_in_commit": total.get("vexec_unbumped_commit", 0),
+                "no_bump_within_24h": total.get("vexec_unbumped_1d", 0),
+                "ci95_repo_bootstrap_commit": boots["vexec_unbumped_commit"],
+                "ci95_repo_bootstrap_24h": boots["vexec_unbumped_1d"],
+                "unversioned_exec_updates": total.get("uexec", 0),
                 "updates_from": _date(first), "updates_to": _date(last)}
     if as_json:
         for r in results:  # per plugin: the update count and the exec changes, not every event
@@ -599,5 +614,7 @@ def main(argv):
     else:
         print(report(results, errors, total))
         if boot:
-            print(f"    repo-bootstrap 95% CI (resamples whole repos): {100 * boot[0]:.1f}-{100 * boot[1]:.1f}%")
+            b1, b2 = boots["vexec_unbumped_commit"], boots["vexec_unbumped_1d"]
+            print(f"    repo-bootstrap 95% CI (resamples whole repos): {100 * boot[0]:.1f}-{100 * boot[1]:.1f}%; "
+                  f"same commit {100 * b1[0]:.1f}-{100 * b1[1]:.1f}%; 24h {100 * b2[0]:.1f}-{100 * b2[1]:.1f}%")
     return 0 if results else 1

@@ -76,6 +76,37 @@ printf 'docs\n' >hooks/README.md;                         commit 04 "doc under h
 cp "$FIX/mcp.json" .mcp.json;                              commit 05 "MCP server added: exec, open"
 sed 's/"command"/"description": "a label", "command"/' "$FIX/mcp.json" >.mcp.json
 commit 06 "MCP label only: update, not exec"
+
+# --- repo D: version in plugin.json AND in the marketplace entry. The client keys on
+# plugin.json, so a bump in the marketplace entry alone is not a bump.
+D="$WORK/pinned"
+mkdir -p "$D/.claude-plugin" "$D/hooks" && cd "$D" && git init -q .
+mkt_d() { printf '{"name":"m","owner":{"name":"o"},"plugins":[{"name":"pin","source":"./","version":"%s"}]}\n' "$1" \
+  >.claude-plugin/marketplace.json; }
+manifest . pin 1.0.0; mkt_d 1.0.0
+cp "$FIX/hooks.json" hooks/hooks.json;                     commit 01 "create"
+cp "$FIX/hooks-v2.json" hooks/hooks.json;                  commit 02 "hooks: exec"
+mkt_d 1.1.0;                                               commit 02 "marketplace-only bump: NOT a bump"
+cp "$FIX/hooks.json" hooks/hooks.json;                     commit 03 "hooks back: exec"
+manifest . pin 1.0.1;                                      commit 05 "plugin.json bump: closes both, 3 and 2 days on"
+cp "$FIX/hooks-v2.json" hooks/hooks.json;                  commit 06 "hooks: exec"
+mkt_d 1.2.0;                                               commit 06 "marketplace-only bump: release stays open"
+printf '{"name": "pin", "version": "1.0.1", "mcpServers": {"x": {"command": "x"}}}\n' >.claude-plugin/plugin.json
+printf '{"name":"m","owner":{"name":"o"},"plugins":[{"name":"pin","source":"./","version":"1.2.0","mcpServers":{"x":{"command":"x"}}}]}\n' \
+  >.claude-plugin/marketplace.json;                        commit 07 "same MCP server in plugin.json and entry: one exec change"
+printf '{"name": "pin", "version": "1.0.2", "mcpServers": {"x": {"command": "x"}}}\n' >.claude-plugin/plugin.json
+commit 08 "plugin.json bump: closes the open release"
+printf '{"name":"m","owner":{"name":"o"},"plugins":[{"name":"pin","source":"./","version":"1.2.0"}]}\n' \
+  >.claude-plugin/marketplace.json;                        commit 09 "copy dropped from the entry: same server, not exec"
+
+# --- repo E: no version anywhere. The client keys it by commit and delivers every change.
+E="$WORK/nover"
+mkdir -p "$E/.claude-plugin" "$E/hooks" && cd "$E" && git init -q .
+printf '{"name": "free"}\n' >.claude-plugin/plugin.json
+printf '{"name":"m","owner":{"name":"o"},"plugins":[{"name":"free","source":"./"}]}\n' >.claude-plugin/marketplace.json
+cp "$FIX/hooks.json" hooks/hooks.json;                     commit 01 "create"
+cp "$FIX/hooks-v2.json" hooks/hooks.json;                  commit 02 "hooks: exec, tracks HEAD"
+cp "$FIX/hooks.json" hooks/hooks.json;                     commit 03 "hooks: exec, tracks HEAD"
 cd "$WORK" || exit 1
 
 # field FILE EXPR: evaluate a Python expression over the JSON in FILE (bound to d)
@@ -101,10 +132,28 @@ python3 "$SOUS" plugin-drift --json "$A" "$WORK/fork" "$C" >"$WORK/all.json"
 expect "fork counted once" 2 "$(field "$WORK/all.json" 'len(d["repos"])')"
 expect "fork named in errors" "True" "$(field "$WORK/all.json" '"fork or mirror" in d["errors"][0]["error"]')"
 expect "C: exec hooks + manifest + mcp" "3 2" "$(field "$WORK/all.json" 'd["repos"][1]["summary"]["vexec"], d["repos"][1]["summary"]["vexec_unbumped"]' | tr -d '(),')"
-expect "C: marketplace-only bump closes the release" "1" "$(field "$WORK/all.json" 'd["repos"][1]["summary"]["vexec_unbumped_commit"] - d["repos"][1]["summary"]["vexec_unbumped"]')"
+expect "C: plugin.json has no version, so the marketplace bump closes the release" "1" "$(field "$WORK/all.json" 'd["repos"][1]["summary"]["vexec_unbumped_commit"] - d["repos"][1]["summary"]["vexec_unbumped"]')"
 expect "C: updates (doc and label edits count, as non-exec)" "5" "$(field "$WORK/all.json" 'd["repos"][1]["summary"]["updates"]')"
 expect "C: kinds" "1 1 1" "$(field "$WORK/all.json" '" ".join(str(d["repos"][1]["summary"]["kinds"][k]) for k in ("hooks","manifest","mcp"))')"
 expect "C: root plugin name" "solo" "$(field "$WORK/all.json" 'd["repos"][1]["plugins"][0]["name"]')"
+
+python3 "$SOUS" plugin-drift --json "$D" >"$WORK/d.json"
+# sumf FILE KEY...: the first repo's summary values, space separated
+sumf() { f=$1; shift; python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["repos"][0]["summary"]; print(" ".join(str(s[k]) for k in sys.argv[2:]))' "$f" "$@"; }
+expect "D: versioned exec updates (a duplicated declaration counts once)" 4 "$(sumf "$WORK/d.json" vexec)"
+expect "D: marketplace-only bump does not close a release" 0 "$(sumf "$WORK/d.json" vexec_unbumped)"
+expect "D: no bump in the same commit" 4 "$(sumf "$WORK/d.json" vexec_unbumped_commit)"
+expect "D: marketplace-only bump does not stop the 24h clock" 3 "$(sumf "$WORK/d.json" vexec_unbumped_1d)"
+expect "D: release lags in days (marketplace-only bumps close nothing)" "3 2 2 1" "$(field "$WORK/d.json" '" ".join(str(u["lag"] // 86400) for u in d["repos"][0]["plugins"][0]["exec"])')"
+expect "D: no unversioned changes" 0 "$(sumf "$WORK/d.json" uexec)"
+
+python3 "$SOUS" plugin-drift --json "$E" >"$WORK/e.json"
+expect "E: unversioned exec changes are their own class" "2 1" "$(sumf "$WORK/e.json" uexec plugins_uexec)"
+expect "E: not in the no-bump numerator or denominator" "0 0" "$(sumf "$WORK/e.json" vexec vexec_unbumped)"
+expect "E: no release with a versioned exec change" 0 "$(sumf "$WORK/e.json" releases_exec)"
+expect "E: headline counts it" 2 "$(field "$WORK/e.json" 'd["headline"]["unversioned_exec_updates"]')"
+out=$(python3 "$SOUS" plugin-drift "$E")
+case "$out" in *"tracks HEAD; gets every change"*"2 exec changes in 1 plugins"*) ok ;; *) bad "text unversioned line: $out" ;; esac
 
 python3 "$SOUS" plugin-drift --csv "$A" "$C" >"$WORK/out.csv"
 expect "csv rows (header, 2 repos, TOTAL)" 4 "$(wc -l <"$WORK/out.csv" | tr -d ' ')"
