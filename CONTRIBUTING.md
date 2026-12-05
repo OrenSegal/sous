@@ -31,6 +31,7 @@ bash tests/gate.test.sh           # throwaway repos and worktrees; temp HOME
 bash tests/fleet.test.sh
 bash tests/aftermath.test.sh     # synthetic transcripts, one fixture per class
 bash tests/plugin-drift.test.sh  # synthetic marketplace git histories
+bash tests/constraints.test.sh    # chat rules: extract, compaction hook, audit
 shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh
 ruff check bin/sous lib           # settings in ruff.toml
 claude plugin validate . --strict

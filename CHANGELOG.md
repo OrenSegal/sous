@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `sous constraints` (extract / audit / --hook): rules stated in chat are re-injected after compaction, and audit measures violations after compaction.
 - Added `sous plugin-drift`: measures exec-surface changes shipped without a version bump. Across 87 public marketplaces, 3.2% are never bumped (139 of 4361; repo-bootstrap 95% CI 1.3–5.0%), but 64.7% land in a commit with no bump (2822 of 4361; `docs/plugin-drift-results.csv`, TOTAL row).
 - First run: bare `sous` prints a 9-line start guide (`sous --help` still prints all of it), and `sous CMD --help` prints that command's usage instead of a usage error. `install` names what each new block holds (`add permissions: 22 deny, 5 ask`) and a dry run ends with the command that applies it. `install`, `upgrade` and `uninstall` refuse the home folder, whose `.claude` is user scope: run from `~`, `sous install` used to write `~/.claude/settings.json`.
 - `doctor` runs the two guard tables at once and says so before it starts. Uncached, two interleaved runs each took 37.3 s and 28.1 s before, 22.8 s and 19.9 s after (`SOUS_TABLE_CACHE=off sous doctor DIR`, on a shared 4-CPU box).

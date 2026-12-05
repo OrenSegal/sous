@@ -140,6 +140,11 @@ sys.exit(0 if min(run() for _ in range(3))<0.3 else 1)' "$SOUS" "$p1"
 expect "plugin hooks.json carries SessionStart + PreToolUse" 0 python3 -c '
 import json,sys; h=json.load(open(sys.argv[1]))["hooks"]
 assert "SessionStart" in h and "PreToolUse" in h' "$HERE/../hooks/hooks.json"
+expect "plugin hooks.json restates chat rules on compaction (SessionStart compact + PreCompact)" 0 python3 -c '
+import json, sys; h = json.load(open(sys.argv[1]))["hooks"]
+cmds = lambda gs: [k["command"] for g in gs for k in g["hooks"]]
+assert any("constraints --hook" in c for g in h["SessionStart"] if g.get("matcher") == "compact" for c in cmds([g]))
+assert any("constraints --hook" in c for c in cmds(h["PreCompact"]))' "$HERE/../hooks/hooks.json"
 
 # Dry run writes nothing.
 p4="$WORK/dry"; mkdir -p "$p4"

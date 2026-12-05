@@ -405,6 +405,8 @@ sandbox settings, and doctor notices when they change.
 
 `sous plugin-drift REPO_DIR... [--json|--csv]`: counts the plugin updates in a marketplace's git history that change hooks, bin/, MCP or shell with no version bump, with 95% CIs. See [docs/plugin-drift.md](docs/plugin-drift.md).
 
+`sous constraints audit ~/.claude/projects/` counts tool calls that broke a rule you typed in chat (no PR, push branch, paths, trailers), before vs after compaction. The plugin restates those rules after each compaction (SessionStart `compact` + PreCompact). See [docs/constraints.md](docs/constraints.md).
+
 ## Gate and fleet
 
 `sous gate [DIR] [--base REF]` exits 0 only when the branch is safe to merge.
