@@ -195,9 +195,18 @@ has moved past the pin and prints the new sha. A pinned tag that moves fails.
   files (121774 bytes). The old copy was 68 files (374442 bytes). The plugin
   never runs `hosted/`. To remove it from installs, move `hosted/` to its own
   repo, or move the plugin into a subfolder of cited and use a `git-subdir`
-  source (which `marketplace-check` does not accept yet). Not decided.
+  source (which `marketplace-check` does not accept yet). Decided on
+  2026-12-05: `hosted/` moved to OrenSegal/cited-hosted with its history. On
+  cited's branch, after the move (ec87c39), the same install (served from a
+  local clone through git `insteadOf`) has 73 files
+  (383523 bytes), against 84 files (508510 bytes) at fdb80a7 just before it.
 - With `ref: main`, a sous user gets the pinned sha, not cited's `main`, until
   someone bumps `sha`. A release tag on cited would make the pin easier to read.
+- The pin stays at 62b7559 (cited `main`) for now. cited 0.5.1 (version bump
+  and the `hosted/` move) is on cited's branch, not on `main`, and not tagged.
+  When the owner merges it and tags `v0.5.1`, the pin moves to that tag: set
+  `ref` to `v0.5.1` and `sha` to the commit the tag names. A tag that moves
+  then fails `marketplace-check`.
 
 **Evidence.** 5b6346e (OrenSegal/cited) and fc23966 (sous); the resync in
 [PR #42](https://github.com/OrenSegal/sous/pull/42); the "Moved" banners in
