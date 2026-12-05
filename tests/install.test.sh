@@ -620,6 +620,7 @@ expect "bad --timeout" 64 python3 "$SOUS" marketplace-check --timeout=0
 # First contact: short help, per-command help, and no install into user scope.
 expect "install names what each new block holds" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" install "$p" --dry-run | grep -q "add permissions: [0-9]* deny, [0-9]* ask"' _ "$WORK" "$SOUS"
 expect "a dry run ends with the command that applies it" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" install "$p" --dry-run | tail -1 | grep -q "next: nothing was written; apply it with: .* install "' _ "$WORK" "$SOUS"
+expect "doctor before install names the exact install command" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" doctor "$p" | grep -q "no harness here yet: run .*sous install $p"' _ "$WORK" "$SOUS"
 expect "bare sous is a short start guide" 0 sh -c 'out=$(python3 "$1"); [ "$(printf "%s\n" "$out" | wc -l)" -le 12 ] && echo "$out" | grep -q "sous install DIR --dry-run" && echo "$out" | grep -q "sous CMD --help"' _ "$SOUS"
 expect "sous --help still prints everything" 0 sh -c 'python3 "$1" --help | grep -q "^Exit codes"' _ "$SOUS"
 expect "sous doctor --help prints doctor usage, exit 0" 0 sh -c 'out=$(python3 "$1" doctor --help) && echo "$out" | grep -q "^  sous doctor" && ! echo "$out" | grep -q "sous install"' _ "$SOUS"

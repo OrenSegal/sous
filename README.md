@@ -5,12 +5,12 @@ sous: runtime guardrails and merge gates for autonomous coding agents, with Clau
 [![ci](https://github.com/OrenSegal/sous/actions/workflows/ci.yml/badge.svg)](https://github.com/OrenSegal/sous/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-For anyone who lets a coding agent run Bash in a repo they care about. See what it
-would change in a project, without changing it:
+For anyone who lets a coding agent run Bash in a repo they care about:
 
 ```bash
 git clone https://github.com/OrenSegal/sous ~/.sous
-~/.sous/bin/sous install /path/to/project --dry-run
+~/.sous/bin/sous install /path/to/project   # add --dry-run to only look; uninstall reverses it
+~/.sous/bin/sous doctor  /path/to/project   # check that each layer holds
 ```
 
 ![The sous guard blocking rm -rf, a force push and a .env read, and letting git status through](docs/demo.svg)
@@ -25,7 +25,7 @@ The capture above is the real output of `bash docs/demo.sh`, rendered by
 | Fake-green tests (the run passed but executed nothing) | `tests-ran`, and `sous gate --test-log` | 53 test-log cases (`bash tests/tests-ran.test.sh`) |
 | Weakened tests (deleted, skipped, loosened assertion, early `return`) | `tests-weakened`, and `sous gate` | 56 cases (`bash tests/tests-weakened.test.sh`) |
 | Plugin drift (a plugin changes a hook script without bumping its version) | `sous accept` records each plugin's surface; `sous doctor` and `sous gate` name what changed | 16 drift checks in `tests/install.test.sh` |
-| Concurrent edits between sessions | `scoped`: file claims enforced by a PreToolUse hook | 8 OS processes race `claim()` on one SQLite file and exactly one wins, every round (`plugins/scoped/test/concurrency.test.mjs`); 6 racing hook processes, 1 allowed and 5 denied (`test/hook.test.mjs`); `npm test` in `plugins/scoped`: 109 pass, 1 skipped |
+| Concurrent edits between sessions | `scoped`: file claims enforced by a PreToolUse hook | 8 OS processes race `claim()` on one SQLite file and exactly one wins, every round (`plugins/scoped/test/concurrency.test.mjs`); 6 racing hook processes, 1 allowed and 5 denied (`test/hook.test.mjs`); `npm test` in `plugins/scoped`: 110 tests, 0 fail (as root, 6 skip: 5 need a non-root user or a case-insensitive volume, 1 needs `SCOPED_NETWORK_TESTS=1`) |
 | Lost work on cleanup (squash-merged branch, dirty worktree, unpushed commits) | `deuce`: dry run first, refuses unsafe removals, audit log and undo; guard rules on `git checkout -- .` and `git reset --hard` | 105 cases (`python3 -m pytest tests` in `plugins/deuce`) |
 
 The guard runs on every Bash call, so `sous doctor` fails when the best of
@@ -69,23 +69,6 @@ Only Claude Code enforces the rest: the guard hook, the deny and ask rules, the
 sandbox settings, `scoped` claims and `blast-shield` holds all run inside its
 permission and hook system. Other agents read the compiled rules as a request,
 not a block.
-
-One marketplace, seven Claude Code plugins, five layers. Each layer catches a
-different way an agent's work goes wrong, and each plugin installs on its own:
-
-1. **Block** what should never run. `sous` stops Bash calls that delete,
-   force-push or read secrets; `blast-shield` holds risky commands and shows
-   what they would change before you let them run.
-2. **Verify** what the agent says it did. `sous` catches green test runs that
-   ran nothing or went green by weakening tests; `cited` re-fetches every cited
-   source and flags claims that are not on the page.
-3. **Coordinate** sessions working at once. `scoped` lets concurrent sessions
-   claim files, enforced by a hook; `handoff` leaves a resume note and patch
-   for the next session.
-4. **Clean up** after a merge. `deuce` finds merged branches and worktrees,
-   dry-runs the sweep, and removes them on approval, with an audit log and undo.
-5. **Enforce architecture.** `architecture-lint` fails CI when the count of
-   forbidden imports between modules grows, without a fix-everything PR first.
 
 ## The toolkit
 
@@ -297,16 +280,14 @@ gate:
 For unattended runs add `--strict`: a command the sandbox blocks then fails
 instead of retrying outside it (`sandbox.allowUnsandboxedCommands: false`).
 
-The plugin carries the guard hook, a `SessionStart` check, `/sous:install`,
-`/sous:doctor`, `/sous:report`, the `sous-reviewer` agent, `test-audit`,
+The plugin carries the guard hook, a `SessionStart` check, the commands
+`/sous:install`, `/sous:doctor`, `/sous:report`, `/sous:gate`, `/sous:fleet`,
+`/sous:lint` and `/sous:compile`, the `sous-reviewer` agent, `test-audit`,
 `prune-tests` and `tests-ran`. Its commands call the plugin's own `bin/sous`,
 so they work whether or not `bin/` is on your PATH. The check is silent when
 layers 3 and 5 are present and the plugin is current, and says nothing in a
 folder with no `.git` or `.claude`. A plugin can't set permissions or the
-sandbox, so run `/sous:install` once per project. With the plugin on,
-`install` adds no guard copy, since the plugin's guard updates itself;
-`--vendor` adds one for teammates without the plugin, and `--unvendor` drops a
-copy sous added earlier.
+sandbox, so run `/sous:install` once per project.
 
 ### Upgrade and uninstall
 

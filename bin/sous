@@ -1480,7 +1480,8 @@ def compile_rules(root, target, write, remove):
         return 1
     deny = [r for r in _dict(overlay(settings, local).get("permissions")).get("deny", []) if isinstance(r, str)]
     if not deny:
-        print(f"sous compile: no deny rules in {settings_path}; run `sous install` first", file=sys.stderr)
+        print(f"sous compile: no deny rules in {settings_path}; run {sous_cmd()} install {shlex.quote(root)} first",
+              file=sys.stderr)
         return 1
     body = sous_compile.render(deny, target)
     if not write:
@@ -1523,8 +1524,9 @@ def doctor(root, ios, strict, mode, profiles=()):
     try:
         s, lenient = read_json(settings_path)
     except SettingsError as e:
-        hint = "run `sous install` first" if not os.path.exists(settings_path) else "fix the file, then rerun"
-        print(f"  FAIL  {e}\n\nsous: {hint}.")
+        hint = (f"no harness here yet: run {sous_cmd()} install {shlex.quote(root)}"
+                if not os.path.exists(settings_path) else "fix the file, then rerun.")
+        print(f"  FAIL  {e}\n\nsous: {hint}")
         return 1 if mode == "doctor" else 0
     local, local_lenient = {}, False
     if os.path.isfile(local_path):
