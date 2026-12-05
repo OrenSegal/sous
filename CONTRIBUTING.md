@@ -39,7 +39,6 @@ claude plugin eval . --scaffold --allow-tools Bash --runs 3   # optional: real s
 The plugins under `plugins/` keep their own suites and their own CONTRIBUTING.md; run them from the plugin's folder (CI's `plugins` job does the same):
 
 ```bash
-(cd plugins/cited && python3 -m pytest tests)
 (cd plugins/deuce && python3 -m pytest tests)
 (cd plugins/scoped && npm ci && npm test)
 (cd plugins/architecture-lint && ./tests/run.sh)

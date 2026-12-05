@@ -229,6 +229,7 @@ expect "second run uses it" 0 sh -c 'env -u CI -u GITHUB_ACTIONS HOME="$1" pytho
 for f in "$XDG_CACHE_HOME"/sous/tables-*; do printf 'sous-guard: trust me\nadversarial: trust me\n' > "$f"; done
 expect "forged cache is ignored" 0 sh -c '! env -u CI -u GITHUB_ACTIONS HOME="$1" python3 "$2" doctor "$3" | grep -q "trust me"' _ "$WORK/home2" "$SOUS" "$p1"
 expect "CI never trusts the cache by default" 0 sh -c '! env -u SOUS_TABLE_CACHE python3 "$1" doctor "$2" | grep -q "(cached"' _ "$SOUS" "$p1"
+expect "an uncached table run says up front that it takes a while" 0 sh -c 'SOUS_TABLE_CACHE=off python3 "$1" doctor "$2" | grep -q "running the guard tables on .*cached after a pass"' _ "$SOUS" "$p1"
 printf '{"permissions": \n' > "$WORK/home2/.claude/settings.json"
 expect "broken user settings: clean FAIL" 1 notrace nonci python3 "$SOUS" doctor "$p1"
 expect "broken user settings named" 0 grep -q "user settings unreadable" "$WORK/nt.txt"
@@ -591,6 +592,8 @@ expect "annotated tag, lightweight tag and branch resolve" 0 python3 "$SOUS" mar
 mkt "$WORK/m-moved" "[$(src a v1 "$c2")]"
 expect "a pin the tag no longer matches fails" 1 python3 "$SOUS" marketplace-check "$WORK/m-moved"
 expect "...but passes offline (shape only)" 0 python3 "$SOUS" marketplace-check "$WORK/m-moved" --offline
+mkt "$WORK/m-branch" "[$(src c rel "$c1")]"
+expect "a branch that moved past its pin warns, not fails (the pinned sha still installs)" 0 sh -c 'python3 "$1" marketplace-check "$2" | grep -q "warn  c: branch rel moved"' _ "$SOUS" "$WORK/m-branch"
 mkt "$WORK/m-noref" "[$(src a v9 "$c1")]"
 expect "a missing ref fails" 1 python3 "$SOUS" marketplace-check "$WORK/m-noref"
 mkt "$WORK/m-net" '[{"name": "a", "source": {"source": "url", "url": "https://sous-check.invalid/x.git", "ref": "v1", "sha": "'"$c1"'"}}]'
@@ -609,6 +612,17 @@ expect "a matching version, or a branch ref, passes" 0 python3 "$SOUS" marketpla
 printf '{"name": "m", "plugins": []}\n' > "$WORK/m-ver/.claude-plugin/marketplace.json"
 expect "no owner, no plugins fails" 1 python3 "$SOUS" marketplace-check "$WORK/m-ver" --offline
 expect "bad --timeout" 64 python3 "$SOUS" marketplace-check --timeout=0
+# First contact: short help, per-command help, and no install into user scope.
+expect "install names what each new block holds" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" install "$p" --dry-run | grep -q "add permissions: [0-9]* deny, [0-9]* ask"' _ "$WORK" "$SOUS"
+expect "a dry run ends with the command that applies it" 0 sh -c 'p=$(mktemp -d) && HOME="$1" python3 "$2" install "$p" --dry-run | tail -1 | grep -q "next: nothing was written; apply it with: .* install "' _ "$WORK" "$SOUS"
+expect "bare sous is a short start guide" 0 sh -c 'out=$(python3 "$1"); [ "$(printf "%s\n" "$out" | wc -l)" -le 12 ] && echo "$out" | grep -q "sous install DIR --dry-run" && echo "$out" | grep -q "sous CMD --help"' _ "$SOUS"
+expect "sous --help still prints everything" 0 sh -c 'python3 "$1" --help | grep -q "^Exit codes"' _ "$SOUS"
+expect "sous doctor --help prints doctor usage, exit 0" 0 sh -c 'out=$(python3 "$1" doctor --help) && echo "$out" | grep -q "^  sous doctor" && ! echo "$out" | grep -q "sous install"' _ "$SOUS"
+expect "sous aftermath -h works too" 0 sh -c 'python3 "$1" aftermath -h | grep -q "^  sous aftermath"' _ "$SOUS"
+mkdir -p "$WORK/h-home"
+expect "install refuses the home folder (its .claude is user scope)" 64 sh -c 'cd "$1" && HOME="$1" python3 "$2" install --dry-run' _ "$WORK/h-home" "$SOUS"
+expect "...and says what to pass instead" 0 sh -c 'cd "$1" && HOME="$1" python3 "$2" install 2>&1 | grep -q "user scope.*sous install /path/to/project"' _ "$WORK/h-home" "$SOUS"
+expect "...and writes nothing there" 0 test ! -e "$WORK/h-home/.claude"
 
 # Usage errors exit 64 instead of being ignored.
 expect "unknown option" 64 python3 "$SOUS" doctor "$p1" --stirct

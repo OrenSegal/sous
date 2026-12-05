@@ -134,71 +134,73 @@ plugin had 215 tests where the full repo had 280 (65 hosted tests removed).
 After the 2026-11-07 resync (entry 6) the plugin runs 228. The cited
 README in the plugin says the hosted app is not part of it.
 
+Superseded on 2026-12-05 by entry 6: sous no longer holds a cited copy, and
+a plugin install now receives `hosted/`.
+
 **Evidence.** [PR #30](https://github.com/OrenSegal/sous/pull/30) (8c7c7d5);
 CHANGELOG 0.4.0.
 
-## 6. Keeping the plugin copies in step with their old repos
+## 6. One copy of each plugin; cited installs from its own repo
 
 **Context.** After 0.4.0 each plugin existed twice: `plugins/<name>` here and
-its standalone repo. Nothing tied them together. There is no `git subtree
-pull`, no sync script and no test that compares the two; fixes were applied by
-hand to each copy. On 2026-11-02 cited's near-number fix landed in
-OrenSegal/cited at 07:54 (5b6346e, released there as 0.5.0) and in sous at
-09:32 (fc23966, labelled 0.4.1), the same code under two versions. A
-2026-11-07 comparison of each standalone `origin/main` against its copy found
-commits only the standalone had: blast-shield 42d94d2, scoped ba5ee59 and
-4faac64, deuce 6d40c66, architecture-lint 015fccf, and cited's benchmark,
-sample certificate and two README limitations.
+its standalone repo. Nothing tied them together. Fixes went to each copy by
+hand. On 2026-11-02 cited's near-number fix landed in OrenSegal/cited at 07:54
+(5b6346e, released there as 0.5.0) and in sous at 09:32 (fc23966, labelled
+0.4.1): the same code under two versions. A 2026-11-07 comparison found
+commits that only the standalone repos had: blast-shield 42d94d2, scoped
+ba5ee59 and 4faac64, deuce 6d40c66, architecture-lint 015fccf, and cited's
+benchmark, sample certificate and two README limitations. The cited copy was
+resynced by hand (PR #42) and nothing failed when it drifted again.
 
-**Decision.** Which copy leads depends on the repo:
-- blast-shield, scoped, deuce and architecture-lint: `plugins/<name>` is
-  canonical. scoped's and deuce's READMEs already say so in a "Moved" banner;
-  blast-shield and architecture-lint get the same banner (their PRs, opened
-  2026-11-07). The standalone repos take no more changes and can be archived.
-- cited: OrenSegal/cited is canonical, because it also holds the hosted app
-  (entry 5) and work still lands there first. `plugins/cited` is a downstream
-  copy without `hosted/`, `api/` and `vercel.json`.
+**Decision.**
+- blast-shield, scoped, deuce and architecture-lint: `plugins/<name>` is the
+  only copy. Their standalone repos carry a "Moved" banner and take no changes.
+- cited (2026-12-05): OrenSegal/cited is the only copy. sous deleted
+  `plugins/cited`. The marketplace entry uses a `github` source with a pinned
+  commit:
 
-Resync procedure for cited, run by hand after a change merges in
-OrenSegal/cited:
-
-```bash
-git -C ../cited fetch origin
-mkdir /tmp/cited-tree && git -C ../cited archive origin/main | tar -x -C /tmp/cited-tree
-rsync -a --exclude hosted/ --exclude api/ --exclude vercel.json \
-  --exclude tests/test_hosted.py --exclude tests/test_recheck.py \
-  --exclude .gitignore --exclude .claude-plugin/plugin.json \
-  --exclude CONTRIBUTING.md --exclude CODE_OF_CONDUCT.md --exclude ruff.toml \
-  --exclude tests/conftest.py --exclude skills/cited/scripts/certificate.py \
-  /tmp/cited-tree/ plugins/cited/
-git diff plugins/cited   # restore the sous badge, install lines and hosted note
+```json
+"source": {"source": "github", "repo": "OrenSegal/cited", "ref": "main", "sha": "<40-hex commit>"}
 ```
 
-then bump `version` in `plugins/cited/.claude-plugin/plugin.json` and
-`.claude-plugin/marketplace.json` to match `safe_fetch.VERSION`, and run
-`(cd plugins/cited && python3 -m pytest tests)`. The excluded files are
-ported by hand: `certificate.py` differs only in comments that name the hosted
-pages, so copy code changes into it (the inline favicon `ICON` was ported
-this way); the README needs the sous badge, install lines and the
-"sous copy" note restored, and the hosted node removed from its diagram.
+```mermaid
+flowchart LR
+  U["claude plugin install cited@sous"] --> M["sous marketplace.json"]
+  M -->|"github source, pinned sha"| C["OrenSegal/cited at that sha"]
+  C --> I["~/.claude/plugins/cache/sous/cited/VERSION"]
+  K["sous marketplace-check (online)"] -->|"git ls-remote ref"| C
+  K -->|"tag moved: FAIL; branch moved: warn"| M
+```
+
+To ship a cited change to sous users, merge it in OrenSegal/cited, then set
+`sha` to the new commit. `sous marketplace-check` (online) warns when `main`
+has moved past the pin and prints the new sha. A pinned tag that moves fails.
 
 **Alternatives considered and why rejected.**
-- `git subtree pull`: needs the subtree's history on `main`, which the squash
-  merge of PR #22 removed, and would bring `hosted/` back each time.
-- A test in `tests/ssot.test.sh` that compares the copies: it would need the
-  other repo or the network, and sous's tests touch neither (CONTRIBUTING).
-- Making the sous copy canonical for cited: not chosen because the hosted
-  app has to live somewhere and splitting the engine from it would mean a
-  second resync in the other direction. Not recorded as an explicit decision
-  before this entry.
+- Keep the hand-synced copy: it drifted twice, and no test can compare the two
+  copies without the network (CONTRIBUTING).
+- `git subtree pull`: needs the subtree history on `main`, which the squash
+  merge of PR #22 removed, and brings `hosted/` back each time.
+- Make the sous copy canonical: `hosted/` would then need a second home, and a
+  resync in the other direction.
+- Pin tag `v0.5.0` (d13fc6a): it lacks the benchmark and the certificate
+  favicon that the copy had, so users would get older code.
 
-**Consequences.** The cited copy drifts until someone resyncs it, and nothing
-fails when it does. The version string is not a reliable check: both copies
-read 0.5.0 while the bench intervals and the favicon had drifted. Diff the
-trees instead (`diff -r` against a `git archive` of cited main, with the
-exclusions above). Archiving the four
-standalone repos removes the drift for them.
+**Consequences.**
+- One copy, so cited cannot drift inside sous. cited's tests run only in
+  cited's CI. Its docs live in its README.
+- This reverses the result of entry 5: a `github` source installs the whole
+  repo. Claude Code 2.1.322 installed 80 files (500393 bytes) at 62b7559, of
+  which `hosted/`, `api/`, `vercel.json` and `tests/test_hosted.py` are 10
+  files (121774 bytes). The old copy was 68 files (374442 bytes). The plugin
+  never runs `hosted/`. To remove it from installs, move `hosted/` to its own
+  repo, or move the plugin into a subfolder of cited and use a `git-subdir`
+  source (which `marketplace-check` does not accept yet). Not decided.
+- With `ref: main`, a sous user gets the pinned sha, not cited's `main`, until
+  someone bumps `sha`. A release tag on cited would make the pin easier to read.
 
-**Evidence.** 5b6346e (OrenSegal/cited) and fc23966 (sous); the ports and the
-cited resync to a6718f6 in [PR #42](https://github.com/OrenSegal/sous/pull/42);
-the "Moved" banners in OrenSegal/scoped (#16) and OrenSegal/deuce (#9).
+**Evidence.** 5b6346e (OrenSegal/cited) and fc23966 (sous); the resync in
+[PR #42](https://github.com/OrenSegal/sous/pull/42); the "Moved" banners in
+OrenSegal/scoped (#16) and OrenSegal/deuce (#9). Footprint: `claude plugin
+install cited@sous` (Claude Code 2.1.322) in a temporary HOME, then `find . -type f
+| wc -l` and `du -sb .` in the install path.

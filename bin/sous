@@ -284,7 +284,9 @@ def merge(dst, src, notes, path=(), force=False, ops=None, quiet=False):
         label = ".".join(here)
         if key not in dst:
             if not quiet:
-                notes.append(f"add {label}")
+                notes.append(f"add {label}" + (": " + ", ".join(
+                    f"{len(v)} {k}" if isinstance(v, list) else k for k, v in val.items())
+                    if isinstance(val, dict) and val else ""))
             if isinstance(val, (dict, list)):
                 dst[key] = {} if isinstance(val, dict) else []
                 record("container", here)
@@ -1023,6 +1025,8 @@ def install(root, ios, strict, dry_run, verb="install", vendor=False, unvendor_c
     for n in notes:
         print("  " + n)
     if dry_run:
+        print(f"  next: nothing was written; apply it with: {sous_cmd()} {verb} {shlex.quote(root)}"
+              + (" --strict" if strict else "") + (f" --profile {','.join(profiles)}" if profiles else ""))
         return 0
     if lenient and settings != before:
         return refuse_jsonc_rewrite(settings_path)
@@ -1197,7 +1201,7 @@ def uninstall(root, dry_run):
 
 # ------------------------------------------------------------ marketplace-check
 NET_ERRORS = re.compile(r"could not resolve host|timed out|failed to connect|connection (refused|reset)|"
-                        r"network is unreachable|temporary failure|ssl|tls|proxy", re.I)
+                        r"network is unreachable|temporary failure|ssl|tls|proxy|tunnel", re.I)
 
 
 def marketplace_shape(repo):
@@ -1269,23 +1273,23 @@ def marketplace_shape(repo):
 
 
 def resolve_ref(url, ref, timeout):
-    """(sha or None, error or None, network_failure)."""
+    """(sha or None, error or None, network_failure, ref_is_a_branch)."""
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="true", SSH_ASKPASS="true")
     try:
         res = subprocess.run(["git", "ls-remote", url, f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}",
                               f"refs/heads/{ref}"], env=env, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return None, f"no answer in {timeout}s", True
+        return None, f"no answer in {timeout}s", True, False
     except FileNotFoundError:
-        return None, "git is not installed", True
+        return None, "git is not installed", True, False
     if res.returncode != 0:
         err = (res.stderr.strip().splitlines() or ["git ls-remote failed"])[-1]
-        return None, err, bool(NET_ERRORS.search(res.stderr))
+        return None, err, bool(NET_ERRORS.search(res.stderr)), False
     refs = dict(reversed(line.split("\t", 1)) for line in res.stdout.splitlines() if "\t" in line)
     for want in (f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}", f"refs/heads/{ref}"):
         if want in refs:  # a peeled annotated tag names the commit itself
-            return refs[want], None, False
-    return None, f"ref {ref} not found", False
+            return refs[want], None, False, want.startswith("refs/heads/")
+    return None, f"ref {ref} not found", False, False
 
 
 def marketplace_check(repo, offline, timeout):
@@ -1300,9 +1304,12 @@ def marketplace_check(repo, offline, timeout):
         return 0
     failed = unreachable = 0
     for name, url, ref, sha in remotes:
-        got, err, net = resolve_ref(url, ref, timeout)
+        got, err, net, branch = resolve_ref(url, ref, timeout)
         if got == sha:
             print(f"  ok    {name}: {ref} -> {sha[:12]}")
+        elif got and branch:  # a branch moves; Claude Code still installs the pinned sha
+            print(f"  warn  {name}: branch {ref} moved to {got[:12]}; users still get {sha[:12]}. "
+                  f"Set sha to {got} to ship it.")
         elif net:
             unreachable += 1
             print(f"  skip  {name}: {url} unreachable ({err})")
@@ -1738,9 +1745,15 @@ def doctor(root, ios, strict, mode, profiles=()):
                 r.ok(f"{line} (cached, unchanged)")
         else:
             env = dict(os.environ, SOUS_GUARD_HOOK=guard)
+            r.info(f"running the guard tables on {guard}: up to a minute, cached after a pass")
+            sys.stdout.flush()
+            # Both tables at once: the wait is the longer table, not the sum.
+            procs = [(test, subprocess.Popen([bash, test], env=env, stdout=subprocess.PIPE,
+                                             stderr=subprocess.DEVNULL, text=True)) for test in HOOK_TESTS]
             passed = []
-            for test in HOOK_TESTS:
-                res = subprocess.run([bash, test], env=env, capture_output=True, text=True)
+            for test, proc in procs:
+                out, _ = proc.communicate()
+                res = subprocess.CompletedProcess(proc.args, proc.returncode, out)
                 tail = (res.stdout.strip().splitlines() or ["no output"])[-1]
                 name = table_name(test)
                 if res.returncode == 0:
@@ -2570,9 +2583,36 @@ def usage(msg):
     return 64
 
 
+def short_help():
+    return (f"{__doc__.splitlines()[0]}\n\n"
+            "Start:\n"
+            "  sous install DIR --dry-run   see what sous would add to DIR/.claude\n"
+            "  sous install DIR             add it (additive; `sous uninstall DIR` reverses it)\n"
+            "  sous doctor DIR              check that every layer holds\n\n"
+            f"Commands: {' '.join(OPTIONS)}\n"
+            "Run `sous CMD --help` for one command, `sous --help` for everything.")
+
+
+def command_help(cmd):
+    """The Usage lines of one command: its `  sous CMD` line(s) and their continuations."""
+    out, on = [], False
+    for line in __doc__.split("Usage:", 1)[1].split("\n\n", 1)[0].splitlines():
+        if line.startswith("  sous "):
+            on = line.split()[1] == cmd
+        if on:
+            out.append(line)
+    return "\n".join(out)
+
+
 def main(argv):
-    if not argv or argv[0] in ("-h", "--help", "help"):
+    if not argv:
+        print(short_help())
+        return 0
+    if argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
+        return 0
+    if argv[0] in OPTIONS and any(a in ("-h", "--help") for a in argv[1:]):
+        print(command_help(argv[0]))
         return 0
     if argv[0] in ("-V", "--version", "version"):
         print(f"sous {SOUS_VERSION}")
@@ -2602,6 +2642,9 @@ def main(argv):
     root = os.path.realpath(os.path.expanduser(pos[0]) if pos else default)
     if cmd in NEEDS_DIR and not os.path.isdir(root):
         return usage(f"no such directory: {root}")
+    if cmd in ("install", "upgrade", "uninstall") and root == os.path.realpath(os.path.expanduser("~")):
+        return usage(f"{root} is your home folder: its .claude is user scope, which sous never edits. "
+                     f"Pass a project: sous {cmd} /path/to/project")
     profiles = [n.strip() for n in opts.get("--profile", "").split(",") if n.strip()]
     for n in profiles:
         if n not in available_profiles():

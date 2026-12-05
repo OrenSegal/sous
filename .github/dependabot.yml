@@ -9,6 +9,6 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: pip
-    directories: [/plugins/cited, /plugins/deuce]
+    directories: [/plugins/deuce]
     schedule:
       interval: weekly

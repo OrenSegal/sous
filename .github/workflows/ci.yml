@@ -86,10 +86,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - plugin: cited
-            os: ubuntu-latest
-            setup: python -m pip install -r requirements-dev.txt
-            test: ruff check . && shellcheck bin/cited && python -m pytest tests -v
           - plugin: deuce
             os: ubuntu-latest
             setup: python -m pip install -r requirements-dev.txt

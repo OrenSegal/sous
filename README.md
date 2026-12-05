@@ -47,7 +47,8 @@ flowchart LR
   CLI -->|"report, gate"| LOG
   CLI -->|"gate"| TR["bin/tests-ran"]
   CLI -->|"gate"| TW["bin/tests-weakened"]
-  MKT[".claude-plugin/marketplace.json"] --> PL["plugins/: blast-shield, cited, scoped, deuce, architecture-lint, brigade"]
+  MKT[".claude-plugin/marketplace.json"] --> PL["plugins/: blast-shield, scoped, deuce, architecture-lint, brigade"]
+  MKT -->|"github source, pinned sha"| CITED["OrenSegal/cited"]
 ```
 
 Why it is built this way, with the alternatives that were rejected:
@@ -92,7 +93,7 @@ different way an agent's work goes wrong, and each plugin installs on its own:
 |---|---|---|
 | [sous](https://github.com/OrenSegal/sous) | Bash calls that delete, force-push or read secrets; green test runs that ran nothing; whether the harness still holds | `claude plugin install sous@sous` |
 | [blast-shield](plugins/blast-shield) | A mod that holds risky Bash commands (deletes, force-pushes, `kubectl delete`, `terraform destroy`, SQL wipes), shows what they would change and whether you can undo it, and runs them only on Proceed. Apache-2.0 (not MIT) fork of Anthropic's Blast Radius; its LICENSE and [NOTICE](plugins/blast-shield/NOTICE) stay in its folder | `claude plugin install blast-shield@sous` |
-| [cited](plugins/cited) | Cited sources that don't contain the words, numbers or names a claim attributes to them | `claude plugin install cited@sous` |
+| [cited](https://github.com/OrenSegal/cited) | Cited sources that don't contain the words, numbers or names a claim attributes to them | `claude plugin install cited@sous` |
 | [scoped](plugins/scoped) | Concurrent Claude Code sessions editing the same files | `claude plugin install scoped@sous` |
 | [handoff](mods/handoff) | A mod that writes a resume note and patch (`.claude/handoff/`) after each turn that changes the tree, so the next session can pick up | `claude plugin install handoff@sous` |
 | [deuce](plugins/deuce) | Branches and worktrees left behind after a merge (dry run first, audit log, undo) | `claude plugin install deuce@sous` |
@@ -100,8 +101,9 @@ different way an agent's work goes wrong, and each plugin installs on its own:
 | [brigade](plugins/brigade) | Which model does each piece of work, what proves it is done per stack (iOS, web, API, data), and whether each mistake became a test or a rule | `claude plugin install brigade@sous` |
 
 Add the marketplace once with `claude plugin marketplace add OrenSegal/sous`.
-Each plugin under `plugins/` has its own README and tests; the rest of
-this page documents `sous` itself.
+Each plugin under `plugins/` has its own README and tests. cited lives in
+[OrenSegal/cited](https://github.com/OrenSegal/cited), and its README is its
+documentation. The rest of this page documents `sous` itself.
 
 ## sous
 

@@ -13,10 +13,6 @@ stacks:
     verify: npx -y @anthropic-ai/claude-code@2.1.322 plugin test mods/handoff && npx -y @anthropic-ai/claude-code@2.1.322 plugin test plugins/blast-shield
   evals:
     verify: for s in evals/*/setup.sh; do d=$(mktemp -d); (cd "$d" && sh "$OLDPWD/$s" && if [ -d tests ]; then python3 -m pytest -q; fi) || exit 1; done
-  cited:
-    setup: cd plugins/cited && python -m pip install -r requirements-dev.txt
-    fast: cd plugins/cited && uvx ruff@0.17.5 check . && shellcheck bin/cited
-    verify: cd plugins/cited && python -m pytest tests -v
   deuce:
     setup: cd plugins/deuce && python -m pip install -r requirements-dev.txt
     fast: cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck bin/deuce evals/*/setup.sh

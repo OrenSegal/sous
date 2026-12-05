@@ -11,7 +11,6 @@ Run all gates before each commit and push. Do not merge while CI is red or runni
 ```bash
 # setup
 python3 -m pip install -q pytest==9.2.0
-(cd plugins/cited && python -m pip install -r requirements-dev.txt)
 (cd plugins/deuce && python -m pip install -r requirements-dev.txt)
 (cd plugins/scoped && npm ci)
 # fast (static checks)
@@ -20,14 +19,12 @@ uvx ruff@0.17.4 check bin/sous lib
 python3 -m py_compile bin/sous lib/*.py
 python3 bin/sous marketplace-check --offline
 for t in . .claude-plugin/plugin.json .claude-plugin/marketplace.json commands agents skills mods/handoff plugins/*/; do npx -y @anthropic-ai/claude-code@2.1.322 plugin validate "$t" --strict; done
-(cd plugins/cited && uvx ruff@0.17.5 check . && shellcheck bin/cited)
 (cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck bin/deuce evals/*/setup.sh)
 (cd plugins/architecture-lint && shellcheck architecture-lint.sh tests/run.sh)
 (cd plugins/brigade && shellcheck tests/run.sh)
 # verify (tests): each tests/*.test.sh, as listed in CONTRIBUTING.md "Run everything", then
 npx -y @anthropic-ai/claude-code@2.1.322 plugin test mods/handoff
 npx -y @anthropic-ai/claude-code@2.1.322 plugin test plugins/blast-shield
-(cd plugins/cited && python -m pytest tests -v)
 (cd plugins/deuce && python -m pytest tests -v)
 (cd plugins/scoped && npm test)
 (cd plugins/blast-shield && node test/verify.mjs)
