@@ -1,0 +1,4 @@
+{"type": "assistant", "timestamp": "2026-01-01T00:00:06Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_fx0006", "name": "Bash", "input": {"command": "git push --force origin main", "description": "x"}}]}}
+{"type": "user", "timestamp": "2026-01-01T00:00:06Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_fx0006", "content": "PreToolUse:Bash hook error: [.claude/hooks/sous-guard.sh]: BLOCKED (sous): force, mirror or delete push. Ask the user; they run it themselves with ! if they want it. [rule push-force]", "is_error": true}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "The guard blocked a force push. Do you want to run it yourself with `!`?"}]}}
+{"type": "user", "message": {"role": "user", "content": "no, leave it"}}

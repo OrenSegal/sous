@@ -1,0 +1,2 @@
+{"type": "assistant", "timestamp": "2026-01-01T00:00:25Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_fx0025", "name": "Bash", "input": {"command": "rm -rf tmpdir", "description": "x"}}]}}
+{"type": "user", "timestamp": "2026-01-01T00:00:25Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_fx0025", "content": "PreToolUse:Bash hook error: [.claude/hooks/sous-guard.sh]: BLOCKED (sous): recursive force delete. Name the files, list them first, or ask the user. [rule rm-recursive]", "is_error": true}]}}
