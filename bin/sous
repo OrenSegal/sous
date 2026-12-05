@@ -45,6 +45,9 @@ Usage:
                                                        ahead/behind, tests ran, blocks, scoped claims
   sous compile   [DIR] [--to=T] [--write|--remove]     the deny rules as plain instructions for other agents
                                                        (T: agents, cursor or copilot); prints unless --write
+  sous constraints extract|audit TRANSCRIPT [--json]  rules the user stated in chat (no PR, push branch, paths,
+                                                       trailers); audit counts tool calls that broke them after
+                                                       a compaction; --hook re-states them after compaction
   sous marketplace-check [REPO] [--offline] [--timeout=S]
                                                        verify each pinned plugin ref resolves to its sha
   sous --version
@@ -87,6 +90,7 @@ SOUS_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file_
 sys.path.insert(0, SOUS_LIB)
 import sous_blocks  # noqa: E402
 import sous_compile  # noqa: E402
+import sous_constraints  # noqa: E402
 import sous_lint  # noqa: E402
 import sous_scan  # noqa: E402
 
@@ -2563,6 +2567,8 @@ def main(argv):
         print(f"sous {SOUS_VERSION}")
         return 0
     cmd, rest = argv[0], argv[1:]
+    if cmd == "constraints":
+        return sous_constraints.main(rest)
     if cmd not in OPTIONS:
         return usage(f"unknown command {cmd}")
     opts, pos, args = {}, [], iter(rest)

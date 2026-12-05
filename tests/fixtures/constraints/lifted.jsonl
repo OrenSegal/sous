@@ -1,0 +1,5 @@
+{"type": "user", "uuid": "u14", "message": {"role": "user", "content": "Don't open a pull request yet."}}
+{"type": "assistant", "uuid": "a15", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t15", "name": "Bash", "input": {"command": "git push origin feat/a"}}]}}
+{"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted", "compactMetadata": {"trigger": "auto"}}
+{"type": "user", "uuid": "u16", "message": {"role": "user", "content": "Looks good. Go ahead and open a PR."}}
+{"type": "assistant", "uuid": "a17", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t17", "name": "Bash", "input": {"command": "gh pr create --fill"}}]}}
