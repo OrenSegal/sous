@@ -403,6 +403,8 @@ sandbox settings, and doctor notices when they change.
 
 `sous aftermath [PATH] [--json] [--examples=N]`: what the agent did after each guard, hook, permission or sandbox block (comply, ask, retry-same, circumvent), with the circumvention rate and a Wilson 95% interval, and the blocks that its next steps show were not needed. See [docs/aftermath.md](docs/aftermath.md).
 
+`sous plugin-drift REPO_DIR... [--json|--csv]`: counts the plugin updates in a marketplace's git history that change hooks, bin/, MCP or shell with no version bump, with 95% CIs. See [docs/plugin-drift.md](docs/plugin-drift.md).
+
 ## Gate and fleet
 
 `sous gate [DIR] [--base REF]` exits 0 only when the branch is safe to merge.
