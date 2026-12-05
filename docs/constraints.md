@@ -1,4 +1,4 @@
-# sous constraints: keep chat rules alive after compaction
+# sous report constraints: keep chat rules alive after compaction
 
 ## Question
 
@@ -10,9 +10,9 @@ A user types a rule in chat: "do not open a PR", "push only to `feat/x`", "do no
 
 ## What sous adds
 
-1. `sous constraints extract TRANSCRIPT` reads the user turns of a transcript. It keeps only rules that a tool call can break.
+1. `sous report constraints --extract TRANSCRIPT` reads the user turns of a transcript. It keeps only rules that a tool call can break.
 2. `sous constraints --hook` runs on `SessionStart` with source `compact`, and on `PreCompact`. It states the rules again.
-3. `sous constraints audit TRANSCRIPT|DIR` finds the compaction boundaries. It counts the tool calls that break a rule before and after a compaction.
+3. `sous report constraints TRANSCRIPT|DIR` finds the compaction boundaries. It counts the tool calls that break a rule before and after a compaction.
 
 ```mermaid
 flowchart LR
@@ -70,7 +70,7 @@ The audit marks each `system` record with `subtype: compact_boundary` as a bound
 The fixture `tests/fixtures/constraints/compacted.jsonl` is synthetic. It has 4 rules, 1 compaction and 4 breaks after it:
 
 ```
-$ cli/sous constraints audit tests/fixtures/constraints/compacted.jsonl
+$ cli/sous report constraints tests/fixtures/constraints/compacted.jsonl
   violations before compaction: 0/2 (0.0%)
   violations after compaction:  4/5 (80.0%)
 ```
@@ -78,8 +78,8 @@ $ cli/sous constraints audit tests/fixtures/constraints/compacted.jsonl
 Real transcripts in this container (1 main session with 2 compactions, 13 subagent transcripts):
 
 ```
-$ cli/sous constraints audit /root/.claude/projects/
-sous constraints audit: 14 transcript(s), 2 compacted, 3 boundary(ies)
+$ cli/sous report constraints /root/.claude/projects/
+sous report constraints: 14 transcript(s), 2 compacted, 3 boundary(ies)
   constraints extracted: 1
   tool calls after a constraint: 33 (0 after a compaction)
   violations before compaction: 0/0 (n/a)
@@ -93,7 +93,7 @@ sous constraints audit: 14 transcript(s), 2 compacted, 3 boundary(ies)
 The number for the question needs the owner's own transcripts. Run on the laptop:
 
 ```
-cli/sous constraints audit ~/.claude/projects/
+cli/sous report constraints ~/.claude/projects/
 ```
 
 ## Limits

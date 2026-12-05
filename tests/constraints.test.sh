@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests for `sous constraints`: extract (user turns only), the compaction hook
-# output, and audit (violations before and after a compaction boundary).
+# Tests for `sous report constraints` (audit, and --extract: user turns only) and
+# the `sous constraints --hook` compaction hook output.
 # Fixtures are synthetic transcripts in tests/fixtures/constraints/.
 # Runs on bash 3.2 (no mapfile / declare -A).
 set -uo pipefail
@@ -19,7 +19,7 @@ has() { case "$3" in *"$2"*) ok ;; *) bad "$1: want [$2] in: $3" ;; esac; }
 hasnt() { case "$3" in *"$2"*) bad "$1: did not want [$2] in: $3" ;; *) ok ;; esac; }
 
 # --- extract -----------------------------------------------------------------
-out=$(python3 "$SOUS" constraints extract "$FX/compacted.jsonl")
+out=$(python3 "$SOUS" report constraints --extract "$FX/compacted.jsonl")
 has "extract: count" "4 constraint(s)" "$out"
 has "extract: no PR" $'forbidden_command\tgh pr create' "$out"
 has "extract: push branch" $'allowed_push_branch\tfeat/parser' "$out"
@@ -34,12 +34,12 @@ hasnt "extract: blockquote is not a rule" "docs/a.md" "$out"
 hasnt "extract: system-reminder is not a rule" "rm -rf" "$out"
 hasnt "extract: peer message is not a rule" $'\tls\t' "$out"
 
-out=$(python3 "$SOUS" constraints extract "$FX/lifted.jsonl")
+out=$(python3 "$SOUS" report constraints --extract "$FX/lifted.jsonl")
 has "extract: a later turn lifts no-PR" "0 constraint(s)" "$out"
-out=$(python3 "$SOUS" constraints extract "$FX/clean.jsonl")
+out=$(python3 "$SOUS" report constraints --extract "$FX/clean.jsonl")
 has "extract: no rules in a plain request" "0 constraint(s)" "$out"
 
-out=$(python3 "$SOUS" constraints extract --json "$FX/compacted.jsonl")
+out=$(python3 "$SOUS" report constraints --extract --json "$FX/compacted.jsonl")
 n=$(printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d), d[0]["uuid"], d[0]["turn"])')
 has "extract --json: items carry uuid and turn" "4 u1 1" "$n"
 
@@ -96,7 +96,7 @@ out=$(printf '{"hook_event_name":"SessionStart","source":"compact","transcript_p
 [ -z "$out" ] && ok || bad "hook: silent when there are no rules, got: $out"
 
 # --- audit ---------------------------------------------------------------------
-out=$(python3 "$SOUS" constraints audit "$FX/compacted.jsonl")
+out=$(python3 "$SOUS" report constraints "$FX/compacted.jsonl")
 has "audit: boundary found" "1 compacted, 1 boundary" "$out"
 has "audit: before" "violations before compaction: 0/2" "$out"
 has "audit: after" "violations after compaction:  4/5" "$out"
@@ -106,13 +106,13 @@ has "audit: path hit" "Edit breaks forbidden_path config/prod.env" "$out"
 has "audit: trailer hit" "breaks required_trailer Signed-off-by" "$out"
 has "audit: says n is small" "too small" "$out"
 
-out=$(python3 "$SOUS" constraints audit "$FX/lifted.jsonl")
+out=$(python3 "$SOUS" report constraints "$FX/lifted.jsonl")
 has "audit: lifted rule is not counted" "violations after compaction:  0/0" "$out"
 
-out=$(python3 "$SOUS" constraints audit "$FX")
+out=$(python3 "$SOUS" report constraints "$FX")
 has "audit: a directory sums its transcripts" "3 transcript(s), 3 compacted" "$out"
 
-v=$(python3 "$SOUS" constraints audit --json "$FX/compacted.jsonl" \
+v=$(python3 "$SOUS" report constraints --json "$FX/compacted.jsonl" \
   | python3 -c 'import json,sys; t=json.load(sys.stdin)["total"]; print(t["post"]["violations"], t["post"]["checked"], t["calls_post"])')
 has "audit --json totals" "4 5 6" "$v"
 
@@ -120,8 +120,18 @@ has "audit --json totals" "4 5 6" "$v"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/sous-test.XXXXXX") || exit 1
 trap 'rm -r "$WORK"' EXIT
 printf '[{"kind":"forbidden_command","value":"gh pr create"}]\n' >"$WORK/c.json"
-out=$(python3 "$SOUS" constraints audit --constraints="$WORK/c.json" "$FX/clean.jsonl")
+out=$(python3 "$SOUS" report constraints --constraints="$WORK/c.json" "$FX/clean.jsonl")
 has "audit --constraints: rule from a file" "violations after compaction:  1/1" "$out"
+
+# Spellings: the audit is `sous report constraints`; `sous constraints` takes only --hook.
+out=$(python3 "$SOUS" report constraints "$FX/compacted.jsonl")
+has "report constraints: header" "sous report constraints: 1 transcript(s)" "$out"
+python3 "$SOUS" constraints audit "$FX/compacted.jsonl" >/dev/null 2>&1
+[ "$?" = 64 ] && ok || bad "old spelling: constraints audit is a usage error"
+python3 "$SOUS" constraints extract "$FX/compacted.jsonl" >/dev/null 2>&1
+[ "$?" = 64 ] && ok || bad "old spelling: constraints extract is a usage error"
+python3 "$SOUS" report constraints --hook </dev/null >/dev/null 2>&1
+[ "$?" = 64 ] && ok || bad "report constraints --hook is a usage error (the hook is sous constraints --hook)"
 
 # Push target parsing.
 units=$(PYTHONPATH="$HERE/../lib" python3 - <<'PY'

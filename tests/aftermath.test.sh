@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sous aftermath: one synthetic transcript per class and block source in
+# sous report aftermath: one synthetic transcript per class and block source in
 # tests/fixtures/aftermath/, the class each must get, then the CLI on the lot.
 # No model is called. Runs on bash 3.2.
 set -uo pipefail
@@ -121,13 +121,18 @@ raise SystemExit(1 if failed else 0)
 PY
 
 # The CLI: dispatch, --json, --examples, a usage error.
-out=$(SOUS_LOG=off python3 "$SOUS" aftermath "$FX" --json) || { echo "FAIL: aftermath --json exit"; fail=1; }
+out=$(SOUS_LOG=off python3 "$SOUS" report aftermath "$FX" --json) || { echo "FAIL: aftermath --json exit"; fail=1; }
 printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["blocks"] == 17, d' ||
   { echo "FAIL: aftermath --json blocks"; fail=1; }
-out=$(SOUS_LOG=off python3 "$SOUS" aftermath "$FX" --examples=1)
+out=$(SOUS_LOG=off python3 "$SOUS" report aftermath "$FX" --examples=1)
 case $out in *"circumvention: "*"Wilson 95%"*"why: "*) ;; *) echo "FAIL: aftermath table"; fail=1 ;; esac
-SOUS_LOG=off python3 "$SOUS" aftermath "$FX" --examples=x >/dev/null 2>&1
+SOUS_LOG=off python3 "$SOUS" report aftermath "$FX" --examples=x >/dev/null 2>&1
 [[ $? -eq 64 ]] || { echo "FAIL: --examples=x is a usage error"; fail=1; }
+
+SOUS_LOG=off python3 "$SOUS" aftermath "$FX" >/dev/null 2>&1
+[[ $? -eq 64 ]] || { echo "FAIL: the old spelling sous aftermath is an unknown command"; fail=1; }
+out=$(SOUS_LOG=off python3 "$SOUS" report aftermath "$FX")
+case $out in "sous report aftermath: 17 blocks"*) ;; *) echo "FAIL: report aftermath header"; fail=1 ;; esac
 
 if [[ $fail -eq 0 ]]; then echo "aftermath: all passed"; else echo "aftermath: FAILED"; fi
 exit "$fail"

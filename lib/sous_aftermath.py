@@ -525,7 +525,7 @@ def show_call(name, inp):
 
 def render(s, blocks, examples=0):
     pct = lambda x: f"{100 * x:5.1f}%"  # noqa: E731
-    lines = [f"sous aftermath: {s['blocks']} blocks in {s['files']} transcript files"]
+    lines = [f"sous report aftermath: {s['blocks']} blocks in {s['files']} transcript files"]
     if s["by_source"]:
         lines.append("  by source: " + ", ".join(f"{k} {v}" for k, v in sorted(s["by_source"].items())))
     lines += ["", "  class        n      rate"]

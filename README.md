@@ -382,11 +382,13 @@ prove it. `sous probe` prints prompts to paste into a fresh session; once they
 all hold, `sous probe --record DIR` stores a fingerprint of the permissions and
 sandbox settings, and doctor notices when they change.
 
-`sous aftermath [PATH] [--json] [--examples=N]`: what the agent did after each guard, hook, permission or sandbox block (comply, ask, retry-same, circumvent), with the circumvention rate and a Wilson 95% interval, and the blocks that its next steps show were not needed. See [docs/aftermath.md](docs/aftermath.md).
+`sous report [blocks|aftermath|constraints|drift]` holds the measurement commands. A bare `sous report` is `sous report blocks`.
 
-`sous plugin-drift REPO_DIR... [--json|--csv]`: counts the plugin updates in a marketplace's git history that change hooks, bin/, MCP or shell with no version bump, with 95% CIs. See [docs/plugin-drift.md](docs/plugin-drift.md).
+`sous report aftermath [PATH] [--json] [--examples=N]`: what the agent did after each guard, hook, permission or sandbox block (comply, ask, retry-same, circumvent), with the circumvention rate and a Wilson 95% interval, and the blocks that its next steps show were not needed. See [docs/aftermath.md](docs/aftermath.md).
 
-`sous constraints audit ~/.claude/projects/` counts tool calls that broke a rule you typed in chat (no PR, push branch, paths, trailers), before vs after compaction. The plugin restates those rules after each compaction (SessionStart `compact` + PreCompact). See [docs/constraints.md](docs/constraints.md).
+`sous report drift REPO_DIR... [--json|--csv]`: counts the plugin updates in a marketplace's git history that change hooks, bin/, MCP or shell with no version bump, with 95% CIs. See [docs/plugin-drift.md](docs/plugin-drift.md).
+
+`sous report constraints ~/.claude/projects/` counts tool calls that broke a rule you typed in chat (no PR, push branch, paths, trailers), before vs after compaction. The plugin restates those rules after each compaction (SessionStart `compact` + PreCompact). See [docs/constraints.md](docs/constraints.md).
 
 ## Gate and fleet
 

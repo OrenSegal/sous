@@ -1,4 +1,4 @@
-"""`sous constraints`: keep the rules a user states in chat alive across compaction.
+"""`sous report constraints` and `sous constraints --hook`: keep chat rules alive across compaction.
 
 A user writes "do not open a PR" or "push only to `feat/x`" in a turn. Compaction
 summarises that turn away, and the agent can break the rule later. This module:
@@ -506,7 +506,7 @@ def audit(target, cons_file=None, as_json=False, out=sys.stdout):
         json.dump({"total": tot, "files": [{k: v for k, v in r.items()} for r in per]}, out, indent=1)
         out.write("\n")
         return 0
-    out.write(f"sous constraints audit: {tot['files']} transcript(s), {tot['compacted']} compacted, "
+    out.write(f"sous report constraints: {tot['files']} transcript(s), {tot['compacted']} compacted, "
               f"{tot['boundaries']} boundary(ies)\n")
     out.write(f"  constraints extracted: {tot['constraints']}\n")
     out.write(f"  tool calls after a constraint: {tot['calls']} ({tot['calls_post']} after a compaction)\n")
@@ -524,8 +524,8 @@ def audit(target, cons_file=None, as_json=False, out=sys.stdout):
 
 # ------------------------------------------------------------------------- CLI
 
-USAGE = """usage: sous constraints extract TRANSCRIPT [--json]
-       sous constraints audit TRANSCRIPT|DIR [--json] [--constraints=FILE]
+USAGE = """usage: sous report constraints TRANSCRIPT|DIR [--json] [--constraints=FILE]
+       sous report constraints --extract TRANSCRIPT [--json]
        sous constraints --hook            (reads hook JSON on stdin)"""
 
 
@@ -554,15 +554,15 @@ def main(argv, stdin=None, out=None):
             cons_file = a.split("=", 1)[1] if "=" in a else next(it, "")
             continue
         if a.startswith("-"):
-            print(f"sous constraints: unknown option {a}\n{USAGE}", file=sys.stderr)
+            print(f"sous report constraints: unknown option {a}\n{USAGE}", file=sys.stderr)
             return 64
         pos.append(a)
     if len(pos) != 1 or not os.path.exists(pos[0]):
-        print(f"sous constraints: want one existing path\n{USAGE}", file=sys.stderr)
+        print(f"sous report constraints: want one existing path\n{USAGE}", file=sys.stderr)
         return 64
     if cmd == "extract":
         if os.path.isdir(pos[0]):
-            print("sous constraints extract: want a transcript file, not a directory", file=sys.stderr)
+            print("sous report constraints --extract: want a transcript file, not a directory", file=sys.stderr)
             return 64
         cons = extract(pos[0])
         if as_json:

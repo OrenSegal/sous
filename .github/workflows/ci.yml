@@ -58,7 +58,7 @@ jobs:
       - name: gate and fleet on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'
         run: /bin/bash tests/gate.test.sh && /bin/bash tests/fleet.test.sh
-      - name: constraints extract, compaction hook and audit
+      - name: report constraints (audit, --extract) and the compaction hook
         run: bash tests/constraints.test.sh
       - name: constraints on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'
@@ -68,9 +68,9 @@ jobs:
       - name: lib and single sources of truth on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'
         run: /bin/bash tests/lib.test.sh && /bin/bash tests/ssot.test.sh
-      - name: aftermath (what the agent does after a block) on synthetic transcripts
+      - name: report aftermath (what the agent does after a block) on synthetic transcripts
         run: bash tests/aftermath.test.sh
-      - name: plugin-drift on synthetic git histories
+      - name: report drift on synthetic git histories
         run: bash tests/plugin-drift.test.sh
       - name: aftermath and plugin-drift on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'

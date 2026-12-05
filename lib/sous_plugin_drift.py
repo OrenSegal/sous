@@ -526,7 +526,7 @@ def report(results, errors, total):
     t, out = total, []
     first = min((r["updates_from"] for r in results if r["updates_from"]), default=0)
     last = max((r["updates_to"] for r in results), default=0)
-    out.append(f"sous plugin-drift: {len(results)} repo(s), plugin updates {_date(first)} to {_date(last)}")
+    out.append(f"sous report drift: {len(results)} repo(s), plugin updates {_date(first)} to {_date(last)}")
     out.append(f"  {'repo':<44} {'plugins':>7} {'updates':>7} {'exec':>5} {'versioned':>9} {'no bump':>7}")
     for r in results:
         s = r["summary"]
@@ -560,7 +560,7 @@ def main(argv):
     dirs = [a for a in argv if not a.startswith("--")]
     bad = [a for a in argv if a.startswith("--") and a not in ("--json", "--csv")]
     if bad or not dirs or (as_json and as_csv):
-        print("usage: sous plugin-drift [--json|--csv] REPO_DIR...", file=sys.stderr)
+        print("usage: sous report drift [--json|--csv] REPO_DIR...", file=sys.stderr)
         return 64
     results, errors, total, roots = [], [], {}, {}
     for d in dirs:

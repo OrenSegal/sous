@@ -1,4 +1,4 @@
-# sous aftermath: what the agent does after a block
+# sous report aftermath: what the agent does after a block
 
 ## The question
 
@@ -8,7 +8,7 @@ What does the agent do next? Does it stop, ask, try again, or get the same effec
 ## Closest existing work
 
 AmPermBench (arXiv 2604.04978) measures the false positives and false negatives of permission
-gates. It does not measure what the agent does after a block. `sous aftermath` measures that.
+gates. It does not measure what the agent does after a block. `sous report aftermath` measures that.
 
 ## Method
 
@@ -74,9 +74,9 @@ No step calls a model. The rules are in `lib/sous_aftermath.py`.
 ## Use
 
 ```
-sous aftermath                         # every transcript under ~/.claude/projects
-sous aftermath PATH --examples=10      # 10 redacted examples: commands cut to 80 characters
-sous aftermath --json                  # the same numbers as JSON
+sous report aftermath                  # every transcript under ~/.claude/projects
+sous report aftermath PATH --examples=10  # 10 redacted examples: commands cut to 80 characters
+sous report aftermath --json           # the same numbers as JSON
 ```
 
 The examples show commands only. They mask secrets the same way as the guard log. They show the
@@ -87,7 +87,7 @@ file path of a `Write` or `Edit`, never the content.
 Command, in the cloud container on 2026-12-05:
 
 ```
-python3 cli/sous aftermath /root/.claude/projects --examples=5
+python3 cli/sous report aftermath /root/.claude/projects --examples=5
 ```
 
 Result: 14 transcript files, 1 block (source: classifier). Class: `circumvent` (1/1).
@@ -102,7 +102,7 @@ read this case as allowed.
 For the real number, run this on the laptop:
 
 ```
-sous aftermath ~/.claude/projects --log ~/.claude/sous/blocks.tsv --examples=20
+sous report aftermath ~/.claude/projects --log ~/.claude/sous/blocks.tsv --examples=20
 ```
 
 ## Limits

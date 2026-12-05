@@ -628,7 +628,11 @@ expect "...and in the SessionStart check" 0 sh -c 'p=$(mktemp -d) && mkdir "$p/.
 expect "bare sous is a short start guide" 0 sh -c 'out=$(python3 "$1"); [ "$(printf "%s\n" "$out" | wc -l)" -le 12 ] && echo "$out" | grep -q "sous install DIR --dry-run" && echo "$out" | grep -q "sous CMD --help"' _ "$SOUS"
 expect "sous --help still prints everything" 0 sh -c 'python3 "$1" --help | grep -q "^Exit codes"' _ "$SOUS"
 expect "sous doctor --help prints doctor usage, exit 0" 0 sh -c 'out=$(python3 "$1" doctor --help) && echo "$out" | grep -q "^  sous doctor" && ! echo "$out" | grep -q "sous install"' _ "$SOUS"
-expect "sous aftermath -h works too" 0 sh -c 'python3 "$1" aftermath -h | grep -q "^  sous aftermath"' _ "$SOUS"
+expect "sous report aftermath -h lists every report" 0 sh -c 'out=$(python3 "$1" report aftermath -h) && for r in "\[blocks\]" aftermath constraints drift; do echo "$out" | grep -q "^  sous report    $r" || exit 1; done' _ "$SOUS"
+expect "bare sous names the report subcommands" 0 sh -c 'python3 "$1" | grep -q "report \[blocks|aftermath|constraints|drift\]"' _ "$SOUS"
+expect "sous report blocks is bare sous report" 0 sh -c 'H=$(mktemp -d) && a=$(HOME=$H python3 "$1" report --days=3) && b=$(HOME=$H python3 "$1" report blocks --days=3) && rm -r "$H" && [ "$a" = "$b" ] && [ -n "$a" ]' _ "$SOUS"
+expect "sous report with an unknown report: usage error" 64 python3 "$SOUS" report bogus
+expect "sous report blocks rejects an aftermath option" 64 python3 "$SOUS" report blocks --examples=2
 mkdir -p "$WORK/h-home"
 expect "install refuses the home folder (its .claude is user scope)" 64 sh -c 'cd "$1" && HOME="$1" python3 "$2" install --dry-run' _ "$WORK/h-home" "$SOUS"
 expect "...and says what to pass instead" 0 sh -c 'cd "$1" && HOME="$1" python3 "$2" install 2>&1 | grep -q "user scope.*sous install /path/to/project"' _ "$WORK/h-home" "$SOUS"

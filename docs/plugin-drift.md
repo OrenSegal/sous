@@ -1,4 +1,4 @@
-# plugin-drift: exec-surface changes with no version bump
+# sous report drift: exec-surface changes with no version bump
 
 ## Question
 
@@ -27,7 +27,7 @@ across marketplaces.
 
 ## Method
 
-`sous plugin-drift REPO_DIR...` reads the git history of each repo. It does not
+`sous report drift REPO_DIR...` reads the git history of each repo. It does not
 need a checkout: a bare clone is enough.
 
 ```mermaid
@@ -72,7 +72,7 @@ Rules:
    change.
 
 The surface follows `sous accept`: hooks, `bin/`, MCP servers, hook-named files
-and tool requests. `accept` reads an installed plugin directory. `plugin-drift`
+and tool requests. `accept` reads an installed plugin directory. `report drift`
 reads the same items from git blobs at each commit.
 
 ### Sample
@@ -106,11 +106,11 @@ The official marketplace pins 260 of its 261 external entries to a commit sha
 Command, from the worktree:
 
 ```sh
-sous plugin-drift /home/user/ws/plugin-drift-data/*.git
+sous report drift /home/user/ws/plugin-drift-data/*.git
 ```
 
 ```text
-sous plugin-drift: 87 repo(s), plugin updates 2025-10-09 to 2026-12-04
+sous report drift: 87 repo(s), plugin updates 2025-10-09 to 2026-12-04
 total: 91027 plugin updates in 3988 of 4566 plugins; 4387 changed the exec surface, 4337 of them in a plugin that had a version
   versioned exec changes with no version bump in their release: 143 of 4337 = 3.3% (95% CI 2.8-3.9%)
     no bump in the same commit: 2853 of 4337 = 65.8% (95% CI 64.4-67.2%)
@@ -262,9 +262,9 @@ version.
 ```sh
 mkdir -p ~/plugin-drift-data && cd ~/plugin-drift-data
 git clone --bare --single-branch --filter=blob:limit=512k https://github.com/OWNER/REPO.git OWNER__REPO.git
-sous plugin-drift ~/plugin-drift-data/*.git          # text
-sous plugin-drift --csv ~/plugin-drift-data/*.git    # one row per repo, then TOTAL
-sous plugin-drift --json ~/plugin-drift-data/*.git   # every exec change: sha, kinds, bump, release
+sous report drift ~/plugin-drift-data/*.git          # text
+sous report drift --csv ~/plugin-drift-data/*.git    # one row per repo, then TOTAL
+sous report drift --json ~/plugin-drift-data/*.git   # every exec change: sha, kinds, bump, release
 ```
 
 The per-repo counts are in `docs/plugin-drift-results.csv`.

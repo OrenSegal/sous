@@ -32,9 +32,16 @@ Usage:
   sous accept    [DIR]                                 record the MCP servers and each enabled plugin's
                                                        hooks, bin/, MCP servers and tool requests as
                                                        reviewed; doctor and gate name what changes next
-  sous report    [--days=N]                            what the guard blocked, and how to tune it
-  sous aftermath [PATH] [--json] [--examples=N] [--log=FILE]  what the agent did after each block: comply, ask,
+  sous report    [blocks] [--days=N]                   what the guard blocked, and how to tune it
+  sous report    aftermath [PATH] [--json] [--examples=N] [--log=FILE]
+                                                       what the agent did after each block: comply, ask,
                                                        retry-same, circumvent (PATH: ~/.claude/projects)
+  sous report    constraints TRANSCRIPT|DIR [--json] [--constraints=FILE] [--extract]
+                                                       tool calls that broke a rule the user stated in chat
+                                                       (no PR, push branch, paths, trailers), before and
+                                                       after compaction; --extract lists the rules instead
+  sous report    drift REPO_DIR... [--json|--csv]      share of plugin updates in git history that change
+                                                       hooks, bin/, MCP or shell with no version bump
   sous lint      [DIR] [--fix] [--dry-run]             "never X" lines in CLAUDE.md / AGENTS.md that no deny rule
                                                        or guard rule enforces; --fix adds them as deny rules
   sous gate      [DIR] [--base REF] [--json] [--test-log=FILE] [--transcript=FILE.jsonl]
@@ -47,13 +54,10 @@ Usage:
                                                        ahead/behind, tests ran, blocks, scoped claims
   sous compile   [DIR] [--to=T] [--write|--remove]     the deny rules as plain instructions for other agents
                                                        (T: agents, cursor or copilot); prints unless --write
-  sous constraints extract|audit TRANSCRIPT [--json]  rules the user stated in chat (no PR, push branch, paths,
-                                                       trailers); audit counts tool calls that broke them after
-                                                       a compaction; --hook re-states them after compaction
+  sous constraints --hook                              SessionStart and PreCompact hook: reads the hook JSON
+                                                       on stdin and states the chat rules again after compaction
   sous marketplace-check [REPO] [--offline] [--timeout=S]
                                                        verify each pinned plugin ref resolves to its sha
-  sous plugin-drift REPO_DIR... [--json|--csv]        share of plugin updates in git history that change
-                                                       hooks, bin/, MCP or shell with no version bump
   sous --version
 
 --ios adds the Xcode toolchain exclusions (xcodebuild nests its own sandbox and
@@ -2580,18 +2584,71 @@ OPTIONS = {
     "check": {"--hook", "--stop"},
     "probe": {"--record"},
     "accept": set(),
-    "report": {"--days="},
-    "aftermath": {"--json", "--examples=", "--log="},
+    "report": set(),  # filled from REPORTS below
     "lint": {"--fix", "--dry-run"},
     "compile": {"--to=", "--write", "--remove"},
     "marketplace-check": {"--offline", "--timeout="},
     "gate": {"--base=", "--json", "--test-log=", "--transcript=", "--ack-blocks"},
     "fleet": {"--base=", "--json"},
 }
+# `sous report SUB`: the measurement commands. A bare `sous report` is `blocks`.
+# constraints and drift parse their own arguments.
+REPORTS = {
+    "blocks": {"--days="},
+    "aftermath": {"--json", "--examples=", "--log="},
+    "constraints": {"--json", "--constraints=", "--extract"},
+    "drift": {"--json", "--csv"},
+}
+OPTIONS["report"] = set().union(*REPORTS.values())
 NEEDS_DIR = {
     "install", "upgrade", "uninstall", "doctor", "status", "marketplace-check", "lint", "gate", "fleet", "compile",
     "accept",
 }
+
+
+def parse_opts(label, allowed, rest):
+    """Split REST into (opts, positionals) by ALLOWED; a str return is the usage error."""
+    opts, pos, args = {}, [], iter(rest)
+    for a in args:
+        if a.startswith("-") and a != "-":
+            name, eq, val = a.partition("=")
+            takes_value = name + "=" in allowed
+            if not takes_value and name + eq not in allowed:
+                return f"`sous {label}` does not take {a}"
+            if takes_value and not eq:
+                val = next(args, "")
+            if takes_value and not val:
+                return f"{name} wants a value"
+            opts[name] = val if takes_value else True
+        else:
+            pos.append(a)
+    return opts, pos
+
+
+def report(rest):
+    sub = rest[0] if rest and rest[0] in REPORTS else "blocks"
+    if rest and rest[0] == sub:
+        rest = rest[1:]
+    if sub == "drift":
+        return sous_plugin_drift.main(rest)
+    if sub == "constraints":
+        if "--hook" in rest:
+            return usage("the hook is `sous constraints --hook`")
+        mode = "extract" if "--extract" in rest else "audit"
+        return sous_constraints.main([mode] + [a for a in rest if a != "--extract"])
+    parsed = parse_opts(f"report {sub}", REPORTS[sub], rest)
+    if isinstance(parsed, str):
+        return usage(parsed)
+    opts, pos = parsed
+    if sub == "aftermath":
+        return aftermath(pos, opts)
+    if pos:
+        return usage(f"no report {pos[0]!r}; pick one of: {' '.join(REPORTS)}")
+    days = opts.get("--days", "30")
+    if not days.isdigit() or int(days) < 1:
+        return usage(f"--days wants a positive whole number, got {days!r}")
+    print(sous_blocks.render_report(BLOCK_LOG, int(days)), end="")
+    return 0
 
 
 def aftermath(pos, opts):
@@ -2616,7 +2673,8 @@ def short_help():
             "  sous install DIR --dry-run   see what sous would add to DIR/.claude\n"
             "  sous install DIR             add it (additive; `sous uninstall DIR` reverses it)\n"
             "  sous doctor DIR              check that every layer holds\n\n"
-            f"Commands: {' '.join(dict.fromkeys(re.findall(r'^  sous ([a-z][\w-]*)', __doc__, re.M)))}\n"
+            f"Commands: {' '.join(dict.fromkeys(re.findall(r'^  sous ([a-z][\w-]*)', __doc__, re.M)))}"
+            .replace(" report ", f" report [{'|'.join(REPORTS)}] ") + "\n"
             "Run `sous CMD --help` for one command, `sous --help` for everything.")
 
 
@@ -2638,37 +2696,27 @@ def main(argv):
     if argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
-    if argv[0] in OPTIONS and any(a in ("-h", "--help") for a in argv[1:]):
+    if (argv[0] in OPTIONS or argv[0] == "constraints") and any(a in ("-h", "--help") for a in argv[1:]):
         print(command_help(argv[0]))
         return 0
     if argv[0] in ("-V", "--version", "version"):
         print(f"sous {SOUS_VERSION}")
         return 0
     cmd, rest = argv[0], argv[1:]
-    if cmd == "plugin-drift":  # takes many directories; parses its own arguments
-        return sous_plugin_drift.main(rest)
-    if cmd == "constraints":
+    if cmd == "constraints":  # the compaction hook only; the audit is `sous report constraints`
+        if rest != ["--hook"]:
+            return usage("`sous constraints` takes only --hook; the audit is `sous report constraints`")
         return sous_constraints.main(rest)
+    if cmd == "report":
+        return report(rest)
     if cmd not in OPTIONS:
         return usage(f"unknown command {cmd}")
-    opts, pos, args = {}, [], iter(rest)
-    for a in args:
-        if a.startswith("-") and a != "-":
-            name, eq, val = a.partition("=")
-            takes_value = name + "=" in OPTIONS[cmd]
-            if not takes_value and name + eq not in OPTIONS[cmd]:
-                return usage(f"`sous {cmd}` does not take {a}")
-            if takes_value and not eq:
-                val = next(args, "")
-            if takes_value and not val:
-                return usage(f"{name} wants a value")
-            opts[name] = val if takes_value else True
-        else:
-            pos.append(a)
+    parsed = parse_opts(cmd, OPTIONS[cmd], rest)
+    if isinstance(parsed, str):
+        return usage(parsed)
+    opts, pos = parsed
     if len(pos) > 1:
         return usage(f"`sous {cmd}` takes at most one directory, got: {' '.join(pos)}")
-    if cmd == "aftermath":
-        return aftermath(pos, opts)
     default = SOUS_ROOT if cmd == "marketplace-check" else os.getcwd()
     if cmd == "check" and opts.get("--hook") and not pos:
         # The SessionStart hook passes no directory: a plugin hook command may
@@ -2725,11 +2773,7 @@ def main(argv):
         if not timeout.isdigit() or int(timeout) < 1:
             return usage(f"--timeout wants a positive number of seconds, got {timeout!r}")
         return marketplace_check(root, bool(opts.get("--offline")), int(timeout))
-    days = opts.get("--days", "30")
-    if not days.isdigit() or int(days) < 1:
-        return usage(f"--days wants a positive whole number, got {days!r}")
-    print(sous_blocks.render_report(BLOCK_LOG, int(days)), end="")
-    return 0
+    return usage(f"unknown command {cmd}")
 
 
 if __name__ == "__main__":

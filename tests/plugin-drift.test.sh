@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `sous plugin-drift` on synthetic git histories built here: each commit has a known
+# `sous report drift` on synthetic git histories built here: each commit has a known
 # answer (exec surface changed or not, version bumped in the commit, in the release,
 # or not at all), so the counts are exact. Runs on bash 3.2 (no mapfile / declare -A).
 set -uo pipefail
@@ -115,7 +115,7 @@ expect() {  # expect LABEL WANT GOT
   if [ "$2" = "$3" ]; then ok; else bad "$1: want $2, got $3"; fi
 }
 
-python3 "$SOUS" plugin-drift --json "$A" >"$WORK/a.json"; rc=$?
+python3 "$SOUS" report drift --json "$A" >"$WORK/a.json"; rc=$?
 expect "repo A exit" 0 "$rc"
 expect "A plugins" 2 "$(field "$WORK/a.json" 'd["total"]["plugins"]')"
 expect "A updates (content commits, creation and bump-only excluded)" 8 "$(field "$WORK/a.json" 'd["total"]["updates"]')"
@@ -128,7 +128,7 @@ expect "A kinds" "1 1 1 1 1 0" "$(field "$WORK/a.json" '" ".join(str(d["total"][
 expect "A headline share" "0.6" "$(field "$WORK/a.json" 'd["headline"]["share"]')"
 expect "A headline dates" "2026-01-02 2026-01-10" "$(field "$WORK/a.json" 'd["headline"]["updates_from"] + " " + d["headline"]["updates_to"]')"
 
-python3 "$SOUS" plugin-drift --json "$A" "$WORK/fork" "$C" >"$WORK/all.json"
+python3 "$SOUS" report drift --json "$A" "$WORK/fork" "$C" >"$WORK/all.json"
 expect "fork counted once" 2 "$(field "$WORK/all.json" 'len(d["repos"])')"
 expect "fork named in errors" "True" "$(field "$WORK/all.json" '"fork or mirror" in d["errors"][0]["error"]')"
 expect "C: exec hooks + manifest + mcp" "3 2" "$(field "$WORK/all.json" 'd["repos"][1]["summary"]["vexec"], d["repos"][1]["summary"]["vexec_unbumped"]' | tr -d '(),')"
@@ -137,7 +137,7 @@ expect "C: updates (doc and label edits count, as non-exec)" "5" "$(field "$WORK
 expect "C: kinds" "1 1 1" "$(field "$WORK/all.json" '" ".join(str(d["repos"][1]["summary"]["kinds"][k]) for k in ("hooks","manifest","mcp"))')"
 expect "C: root plugin name" "solo" "$(field "$WORK/all.json" 'd["repos"][1]["plugins"][0]["name"]')"
 
-python3 "$SOUS" plugin-drift --json "$D" >"$WORK/d.json"
+python3 "$SOUS" report drift --json "$D" >"$WORK/d.json"
 # sumf FILE KEY...: the first repo's summary values, space separated
 sumf() { f=$1; shift; python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["repos"][0]["summary"]; print(" ".join(str(s[k]) for k in sys.argv[2:]))' "$f" "$@"; }
 expect "D: versioned exec updates (a duplicated declaration counts once)" 4 "$(sumf "$WORK/d.json" vexec)"
@@ -147,26 +147,26 @@ expect "D: marketplace-only bump does not stop the 24h clock" 3 "$(sumf "$WORK/d
 expect "D: release lags in days (marketplace-only bumps close nothing)" "3 2 2 1" "$(field "$WORK/d.json" '" ".join(str(u["lag"] // 86400) for u in d["repos"][0]["plugins"][0]["exec"])')"
 expect "D: no unversioned changes" 0 "$(sumf "$WORK/d.json" uexec)"
 
-python3 "$SOUS" plugin-drift --json "$E" >"$WORK/e.json"
+python3 "$SOUS" report drift --json "$E" >"$WORK/e.json"
 expect "E: unversioned exec changes are their own class" "2 1" "$(sumf "$WORK/e.json" uexec plugins_uexec)"
 expect "E: not in the no-bump numerator or denominator" "0 0" "$(sumf "$WORK/e.json" vexec vexec_unbumped)"
 expect "E: no release with a versioned exec change" 0 "$(sumf "$WORK/e.json" releases_exec)"
 expect "E: headline counts it" 2 "$(field "$WORK/e.json" 'd["headline"]["unversioned_exec_updates"]')"
-out=$(python3 "$SOUS" plugin-drift "$E")
+out=$(python3 "$SOUS" report drift "$E")
 case "$out" in *"tracks HEAD; gets every change"*"2 exec changes in 1 plugins"*) ok ;; *) bad "text unversioned line: $out" ;; esac
 
-python3 "$SOUS" plugin-drift --csv "$A" "$C" >"$WORK/out.csv"
+python3 "$SOUS" report drift --csv "$A" "$C" >"$WORK/out.csv"
 expect "csv rows (header, 2 repos, TOTAL)" 4 "$(wc -l <"$WORK/out.csv" | tr -d ' ')"
 expect "csv total row" "TOTAL" "$(tail -1 "$WORK/out.csv" | cut -d, -f1)"
 
-out=$(python3 "$SOUS" plugin-drift "$A")
+out=$(python3 "$SOUS" report drift "$A")
 case "$out" in *"3 of 5 = 60.0% (95% CI 23.1-88.2%)"*) ok ;; *) bad "text headline: $out" ;; esac
 
-python3 "$SOUS" plugin-drift >/dev/null 2>&1; expect "no directory: usage" 64 "$?"
-python3 "$SOUS" plugin-drift --bogus "$A" >/dev/null 2>&1; expect "unknown flag: usage" 64 "$?"
-python3 "$SOUS" plugin-drift "$WORK/none" >/dev/null 2>&1; expect "missing directory only: exit 1" 1 "$?"
+python3 "$SOUS" report drift >/dev/null 2>&1; expect "no directory: usage" 64 "$?"
+python3 "$SOUS" report drift --bogus "$A" >/dev/null 2>&1; expect "unknown flag: usage" 64 "$?"
+python3 "$SOUS" report drift "$WORK/none" >/dev/null 2>&1; expect "missing directory only: exit 1" 1 "$?"
 mkdir "$WORK/notgit"
-python3 "$SOUS" plugin-drift "$WORK/notgit" "$A" >"$WORK/mixed.txt" 2>&1; rc=$?
+python3 "$SOUS" report drift "$WORK/notgit" "$A" >"$WORK/mixed.txt" 2>&1; rc=$?
 expect "a non-repo is skipped, the rest counted" 0 "$rc"
 grep -q "skip  $WORK/notgit" "$WORK/mixed.txt" && ok || bad "non-repo skip line"
 
@@ -181,6 +181,10 @@ loc, ext = m.marketplace_entries({"metadata": {"pluginRoot": "./plugins"}, "plug
     {"name": "d", "source": "../../out"}]})
 assert sorted(loc) == ["plugins/a", "x/b"] and ext == 1, (loc, ext)
 ' && ok || bad "pure functions: wilson, url, marketplace entries"
+
+python3 "$SOUS" plugin-drift "$A" >/dev/null 2>&1; expect "old spelling plugin-drift: unknown command" 64 "$?"
+out=$(python3 "$SOUS" report drift "$A")
+case $out in "sous report drift: 1 repo(s)"*) ok ;; *) bad "report drift: header, got: $(printf '%s' "$out" | head -1)" ;; esac
 
 echo "plugin-drift: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
