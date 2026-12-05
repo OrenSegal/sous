@@ -18,7 +18,7 @@ Write a failing test before changing behavior. Tests run `ClaimStore` against a 
 - `claim()` stays one atomic insert (`ON CONFLICT DO NOTHING`) inside a write transaction.
 - Every hook error goes through `failed()` in `hooks/pretool-enforce.mjs`: fail open with a visible warning, or deny under `SCOPED_FAIL_CLOSED=1`. Never a silent allow, never a deny that blames another session.
 - Only JSON-RPC on the MCP server's stdout, only the hook's JSON on a hook's stdout. Logs go to stderr.
-- Entry points (hooks, `bin/scoped`, `bin/scoped-mcp`) never import `node:sqlite` statically, so an old Node gets a sentence, not a stack trace.
+- Entry points (hooks, `cli/scoped`, `cli/scoped-mcp`) never import `node:sqlite` statically, so an old Node gets a sentence, not a stack trace.
 - A schema change bumps `SCHEMA_VERSION` in `src/store.mjs` and adds a migration; existing claims survive it.
 - Linear (`src/linear.mjs`) is never awaited on the locking path.
 - The version lives only in `package.json`, and every environment variable the code reads is in README's Configuration table; `test/plugin.test.mjs` checks both.

@@ -5,6 +5,7 @@ log columns and the version. These tests fail when the two drift apart."""
 from __future__ import annotations
 
 import json
+import os
 import re
 
 import pytest
@@ -158,6 +159,24 @@ def test_commands_never_pre_approve_apply(text):
     allowed = _frontmatter(text).get("allowed-tools", "")
     assert "--apply" not in allowed
     assert ":*" not in allowed and "Bash(deuce)" not in allowed and "Bash(*)" not in allowed
+
+
+CLI_PATH = '"${CLAUDE_PLUGIN_ROOT}/cli/deuce"'
+
+
+@pytest.mark.parametrize("text", [SWEEP_CMD, STATUS_CMD, SKILL], ids=["sweep", "status", "skill"])
+def test_plugin_surface_calls_the_cli_by_its_path(text):
+    """claude.ai refuses a plugin with a bin/ folder, so deuce is not on PATH."""
+    assert f"{CLI_PATH} " in text
+    assert "bin/deuce" not in text
+    assert not (ROOT / "bin").exists()
+    assert os.access(ROOT / "cli" / "deuce", os.X_OK)
+
+
+@pytest.mark.parametrize("text", [SWEEP_CMD, STATUS_CMD], ids=["sweep", "status"])
+def test_commands_pre_approve_the_cli_path(text):
+    allowed = _frontmatter(text).get("allowed-tools", "")
+    assert f"Bash({CLI_PATH} " in allowed
 
 
 def test_sweep_command_runs_the_dry_run_first_and_waits_for_approval():

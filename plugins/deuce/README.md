@@ -49,9 +49,9 @@ As a Claude Code plugin:
 /plugin install deuce@sous
 ```
 
-This adds the `deuce` skill, the `/deuce:sweep` and `/deuce:status` commands, and puts `deuce` on the Bash tool's PATH while the plugin is enabled.
+This adds the `deuce` skill and the `/deuce:sweep` and `/deuce:status` commands. They run the CLI by its path, `${CLAUDE_PLUGIN_ROOT}/cli/deuce`. The plugin does not put `deuce` on PATH: claude.ai refuses a plugin with a `bin/` folder.
 
-Without Claude Code, clone [sous](https://github.com/OrenSegal/sous) and run `plugins/deuce/bin/deuce` (or `python3 -m deuce` from `plugins/deuce`). There is nothing to install. `gh` is optional.
+Without Claude Code, clone [sous](https://github.com/OrenSegal/sous) and run `plugins/deuce/cli/deuce` (or `python3 -m deuce` from `plugins/deuce`). There is nothing to install. `gh` is optional.
 
 ## Use
 

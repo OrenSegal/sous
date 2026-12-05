@@ -33,4 +33,4 @@ Output, with `--json`:
 - gh version, if installed (`gh --version`):
 - Python version (`python3 --version`):
 - OS:
-- Run through: Claude Code plugin / `bin/deuce` / `python3 -m deuce`
+- Run through: Claude Code plugin / `cli/deuce` / `python3 -m deuce`

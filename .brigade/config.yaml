@@ -15,7 +15,7 @@ stacks:
     verify: for s in evals/*/setup.sh; do d=$(mktemp -d); (cd "$d" && sh "$OLDPWD/$s" && if [ -d tests ]; then python3 -m pytest -q; fi) || exit 1; done
   deuce:
     setup: cd plugins/deuce && python -m pip install -r requirements-dev.txt
-    fast: cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck bin/deuce evals/*/setup.sh
+    fast: cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck cli/deuce evals/*/setup.sh
     verify: cd plugins/deuce && python -m pytest tests -v
   scoped:
     setup: cd plugins/scoped && npm ci

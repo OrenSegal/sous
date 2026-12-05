@@ -113,10 +113,28 @@ test("setup: run from the clone itself, nothing in the clone counts as an MCP re
 test("setup: a project .mcp.json that only works inside a plugin does not stop registration", () => {
   const h = home();
   const proj = fs.mkdtempSync(path.join(h, "proj-"));
-  writeJson(path.join(proj, ".mcp.json"), { mcpServers: { scoped: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/bin/scoped-mcp"] } } });
+  writeJson(path.join(proj, ".mcp.json"), { mcpServers: { scoped: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/cli/scoped-mcp"] } } });
   const r = run("install.mjs", h, [], proj);
   assert.equal(r.status, 0, r.out);
   assert.doesNotMatch(r.out, /already registered \(project/);
+});
+
+test("setup: a registration of the old bin/scoped-mcp path warns with the command that fixes it", () => {
+  const h = home();
+  writeJson(path.join(h, ".claude.json"), { mcpServers: { scoped: { command: "node", args: [path.join(root, "bin", "scoped-mcp")] } } });
+  const r = run("install.mjs", h);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /moved to .*cli.scoped-mcp/);
+  assert.match(r.out, /claude mcp remove scoped --scope user/);
+});
+
+test("setup: a registration of cli/scoped-mcp gets no move warning", () => {
+  const h = home();
+  writeJson(path.join(h, ".claude.json"), { mcpServers: { scoped: { command: "node", args: [path.join(root, "cli", "scoped-mcp")] } } });
+  const r = run("install.mjs", h);
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /moved to/);
+  assert.match(r.out, /already registered/);
 });
 
 test("uninstall: removes this checkout's hooks (quoted or legacy unquoted), keeps everything else", () => {

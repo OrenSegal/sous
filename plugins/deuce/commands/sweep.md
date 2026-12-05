@@ -1,12 +1,12 @@
 ---
 description: Clean up branches that have merged, squash merges included via gh (worktree, local branch, remote branch), refusing anything that could lose work; shows the dry run first and applies only after the user approves
 argument-hint: "[--base NAME] [--remote NAME] [--repo DIR]"
-allowed-tools: Bash(deuce sweep), Bash(deuce sweep --json)
+allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/cli/deuce" sweep), Bash("${CLAUDE_PLUGIN_ROOT}/cli/deuce" sweep --json)
 ---
 
 Clean up after merged branches with the `deuce` tool. Arguments: `$ARGUMENTS`
 
-1. Run the dry run: `deuce sweep` with any `--base`, `--remote` or `--repo` from the arguments. It changes nothing. If the shell says `deuce` is not found (the plugin's `bin/` is not on PATH), run `"${CLAUDE_PLUGIN_ROOT}/bin/deuce"` with the same arguments instead; do not search the filesystem for it.
+1. Run the dry run: `"${CLAUDE_PLUGIN_ROOT}/cli/deuce" sweep` with any `--base`, `--remote` or `--repo` from the arguments. It changes nothing. Call it by that path: the plugin does not put `deuce` on PATH. Do not search the filesystem for it.
 2. Show the user the dry run: every branch deuce would sweep with the evidence it is merged (a gh pull request, ancestry, or `git cherry`), the exact commands it would run, and every branch it keeps or refuses with the reason. Quote the commands as deuce printed them.
 3. Ask the user to approve. Stop and wait for the answer. Silence, a question, or approval of something else is not approval.
 4. Only after the user approves, run the same command with `--apply` added, and report what was done from its output (`[done]`, `[failed]`, `[skipped]`), plus any refusals.

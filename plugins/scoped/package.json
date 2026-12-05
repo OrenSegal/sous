@@ -1,6 +1,6 @@
 {
   "name": "scoped",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "File claims between concurrent Claude Code sessions, enforced by a PreToolUse hook, with an MCP server for claim, release, check and status.",
   "type": "module",
   "repository": {
@@ -13,8 +13,8 @@
     "url": "https://github.com/OrenSegal/sous/issues"
   },
   "bin": {
-    "scoped": "./bin/scoped",
-    "scoped-mcp": "./bin/scoped-mcp"
+    "scoped": "./cli/scoped",
+    "scoped-mcp": "./cli/scoped-mcp"
   },
   "main": "src/index.mjs",
   "engines": {

@@ -59,7 +59,7 @@ Why it is built this way, with the alternatives that were rejected:
 These are plain CLIs that read files, logs and git, so any agent, CI job or
 person can run them:
 
-- `deuce` (`plugins/deuce/bin/deuce`; Python 3.10+ and git, standard library only)
+- `deuce` (`plugins/deuce/cli/deuce`; Python 3.10+ and git, standard library only)
 - `tests-ran` and `tests-weakened` (`cli/`), and `sous gate`, which checks a
   branch with both before merge
 - `sous compile --to=agents|cursor|copilot`, which writes the deny rules into
@@ -401,7 +401,7 @@ this worktree since the branch forked, and doctor has no FAIL. Blocks you
 reviewed stay acknowledged after `sous gate --ack-blocks`. A linked worktree
 whose `.claude` settings or `.mcp.json` differ from the main checkout's gets a
 warning: a gitignored `settings.local.json` is not checked out into a new
-worktree. With [scoped](plugins/scoped) on `PATH`, a
+worktree. With [scoped](plugins/scoped) on `PATH` or installed as a plugin, a
 changed file another session claims fails the gate. A plugin surface that
 changed since `sous accept` warns (outside CI). With a `CHANGELOG.md`, a
 version bumped in `.claude-plugin/plugin.json` or `package.json` with no

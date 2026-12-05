@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.2
+
+- The CLI and the MCP launcher moved from `bin/` to `cli/` (`cli/scoped`, `cli/scoped-mcp`). claude.ai refuses a plugin with a `bin/` folder, and `claude plugin validate --strict` fails on it from Claude Code 2.1.337. The plugin no longer puts `scoped` on the Bash tool's `PATH`. The `/scoped:*` commands run `${CLAUDE_PLUGIN_ROOT}/cli/scoped`, and `plugin.json` starts `${CLAUDE_PLUGIN_ROOT}/cli/scoped-mcp`. If you typed `scoped status` in a session, run `/scoped:status` instead. `sous gate` and `sous fleet` find `cli/scoped` of an installed scoped plugin when `scoped` is not on `PATH`.
+- Clone installs: the user-scope MCP server that `npm run setup` registered points to `<repo>/bin/scoped-mcp`, which is gone. `npm run setup` now warns and prints the command that re-registers it at `<repo>/cli/scoped-mcp`. `npm link` puts `scoped` on `PATH` as before (`package.json` `bin` points to `cli/`).
+
 ## v0.5.1
 
 - A `claim` on a file the same session already holds moves it to the new issue, so `release` of that issue frees it. Before, after a hook claim, `claim(ENG-1)` then `release(ENG-1)` freed nothing. The hook's own re-claim on the next edit leaves the issue alone.

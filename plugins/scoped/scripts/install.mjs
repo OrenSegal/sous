@@ -15,7 +15,8 @@ import { HOOK_FILES, claudeDir, hookRegistrations, mcpRegistrations, pluginRegis
 
 const REPO_ROOT = path.resolve(fileURLToPath(import.meta.url), "../..");
 const SETTINGS_PATH = path.join(claudeDir(), "settings.json");
-const LAUNCHER = path.join(REPO_ROOT, "bin", "scoped-mcp");
+const LAUNCHER = path.join(REPO_ROOT, "cli", "scoped-mcp");
+const OLD_LAUNCHER = path.join(REPO_ROOT, "bin", "scoped-mcp"); // before 0.5.2; the folder is gone
 const CWD = process.env.INIT_CWD || process.cwd(); // npm runs scripts from the package root
 const FORCE = process.argv.includes("--force");
 const MATCHER = "Edit|MultiEdit|Write|NotebookEdit";
@@ -44,6 +45,10 @@ function registerMcpServer() {
     log(`WARNING: ${m.file} defines a 'scoped' server with \${CLAUDE_PLUGIN_ROOT}, which only resolves inside a plugin; it cannot start, so remove it.`);
   }
   const existing = all.filter((m) => !m.pluginOnly);
+  for (const m of existing.filter((m) => JSON.stringify(m.server).includes(OLD_LAUNCHER))) {
+    log(`WARNING: ${m.file} (${m.scope}) starts 'scoped' from ${OLD_LAUNCHER}, which moved to ${LAUNCHER}. ` +
+      `The server cannot start until you re-register it: claude mcp remove scoped --scope ${m.scope} && claude mcp add scoped --scope ${m.scope} -- node "${LAUNCHER}"`);
+  }
   if (existing.length) {
     log(`MCP server 'scoped' is already registered (${existing.map((e) => `${e.scope} in ${e.file}`).join(", ")}) — skipping.`);
     return;

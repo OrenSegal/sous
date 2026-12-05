@@ -12,7 +12,7 @@ It is built for people running many agent worktrees, where merged branches and t
 
 ## Workflow
 
-1. Run the dry run: `deuce sweep` (add `--base NAME`, `--remote NAME` or `--repo DIR` if the user named them). It changes nothing. `deuce` is on the Bash tool's PATH while the plugin is enabled; if it is not found, run `"${CLAUDE_PLUGIN_ROOT}/bin/deuce"` instead. `deuce status` is the read-only overview if the user only asked what is stale.
+1. Run the dry run: `"${CLAUDE_PLUGIN_ROOT}/cli/deuce" sweep` (add `--base NAME`, `--remote NAME` or `--repo DIR` if the user named them). It changes nothing. Call deuce by that path: the plugin does not put `deuce` on PATH. In the steps below, `deuce` means that path. `deuce status` is the read-only overview if the user only asked what is stale.
 2. Show the user the dry run: which branches would be swept and the evidence that each is merged, the exact commands, and which branches are kept or refused and why.
 3. Ask for approval and wait. Only after the user approves, run the same command with `--apply`, then report what was done from its output.
 

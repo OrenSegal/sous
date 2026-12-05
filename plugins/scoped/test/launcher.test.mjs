@@ -91,7 +91,7 @@ const depsDirs = (data) => (fs.existsSync(path.join(data, "deps")) ? fs.readdirS
 test("plugin.json starts the server with `node`, so it runs where shebangs do not", () => {
   const { command, args } = JSON.parse(fs.readFileSync(path.join(root, ".claude-plugin", "plugin.json"), "utf8")).mcpServers.scoped;
   assert.equal(command, "node");
-  assert.deepEqual(args, ["${CLAUDE_PLUGIN_ROOT}/bin/scoped-mcp"]);
+  assert.deepEqual(args, ["${CLAUDE_PLUGIN_ROOT}/cli/scoped-mcp"]);
 });
 
 test("launcher: a dev checkout with node_modules installs nothing", async () => {

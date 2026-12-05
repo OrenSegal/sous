@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scoped's MCP server (stdio). Started by bin/scoped-mcp through launcher.mjs, or directly from
+// scoped's MCP server (stdio). Started by cli/scoped-mcp through launcher.mjs, or directly from
 // a checkout that has node_modules.
 //
 // stdout belongs to the JSON-RPC transport: every diagnostic goes to stderr. Startup order is

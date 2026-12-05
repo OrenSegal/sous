@@ -96,7 +96,7 @@ jobs:
           - plugin: deuce
             os: ubuntu-latest
             setup: python -m pip install -r requirements-dev.txt
-            test: ruff check . && shellcheck bin/deuce evals/*/setup.sh && python -m pytest tests -v
+            test: ruff check . && shellcheck cli/deuce evals/*/setup.sh && python -m pytest tests -v
           - plugin: scoped
             os: ubuntu-latest
             setup: npm ci

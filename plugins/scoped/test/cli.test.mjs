@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CLI = path.join(root, "bin", "scoped");
+const CLI = path.join(root, "cli", "scoped");
 const PRETOOL = path.join(root, "hooks", "pretool-enforce.mjs");
 
 function tmp(prefix = "scoped-cli-") {
@@ -136,7 +136,7 @@ test("doctor: run inside a clone of scoped with the plugin installed -> one MCP 
 test("doctor: a project .mcp.json that needs ${CLAUDE_PLUGIN_ROOT} is named as broken, not counted", () => {
   const sb = sandbox();
   writeJson(path.join(sb.claude, "plugins", "installed_plugins.json"), { version: 2, plugins: { "scoped@scoped": [{ scope: "user", installPath: root }] } });
-  writeJson(path.join(sb.cwd, ".mcp.json"), { mcpServers: { scoped: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/bin/scoped-mcp"] } } });
+  writeJson(path.join(sb.cwd, ".mcp.json"), { mcpServers: { scoped: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/cli/scoped-mcp"] } } });
   const r = cli(sb, ["doctor"]);
   assert.match(r.out, /ok\s+MCP server registered once \(plugin\)/);
   assert.match(r.out, /warn\s+.*\.mcp\.json.*CLAUDE_PLUGIN_ROOT/);

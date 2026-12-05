@@ -19,7 +19,7 @@ uvx ruff@0.17.4 check cli/sous lib
 python3 -m py_compile cli/sous lib/*.py
 python3 cli/sous marketplace-check --offline
 for t in . .claude-plugin/plugin.json .claude-plugin/marketplace.json commands agents skills mods/handoff plugins/*/; do npx -y @anthropic-ai/claude-code@2.1.322 plugin validate "$t" --strict; done
-(cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck bin/deuce evals/*/setup.sh)
+(cd plugins/deuce && uvx ruff@0.17.5 check . && shellcheck cli/deuce evals/*/setup.sh)
 (cd plugins/architecture-lint && shellcheck architecture-lint.sh tests/run.sh)
 (cd plugins/brigade && shellcheck tests/run.sh)
 # verify (tests): each tests/*.test.sh, as listed in CONTRIBUTING.md "Run everything", then
@@ -35,7 +35,7 @@ npx -y @anthropic-ai/claude-code@2.1.322 plugin test plugins/blast-shield
 - `.claude/hooks/fast-gates.sh` runs each `fast` of `.brigade/config.yaml` before `git commit` and `git push`. It blocks the call when a gate fails. It does not run `verify`. Run the tests yourself.
 - `hooks/fast-gates.sh` is the source of that hook. Edit it there, then copy it to `.claude/hooks/`. `tests/fast-gates.test.sh` tests it.
 - Keep this file in `.claude/`. The repo root is the plugin root, and `plugin validate --strict` fails on a `CLAUDE.md` there ("not loaded as project context").
-- Use Claude Code 2.1.322 for `plugin validate`, as CI does. Claude Code 2.1.337 passes the sous targets (sous keeps its CLI in `cli/`), but it warns on the `bin/` folder of `plugins/deuce` and `plugins/scoped`, and `--strict` then fails for those two.
+- Use Claude Code 2.1.322 for `plugin validate`, as CI does. Claude Code 2.1.337 also passes all 12 targets with `--strict` (run on 2026-12-05), since sous, deuce and scoped keep their CLIs in `cli/`. Do not add a `bin/` folder to any plugin: 2.1.337 warns on it, and `--strict` then fails.
 
 Reasons, from the last 100 CI runs and the 59 merged PRs among the last 67 closed (measured 2026-12-05 with `gh api`):
 

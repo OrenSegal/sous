@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+### Changed
+
+- The launcher moved from `bin/deuce` to `cli/deuce`. claude.ai refuses a plugin with a `bin/` folder, and `claude plugin validate --strict` fails on it from Claude Code 2.1.337. The plugin no longer puts `deuce` on the Bash tool's PATH. `/deuce:sweep`, `/deuce:status` and the skill run `${CLAUDE_PLUGIN_ROOT}/cli/deuce`. If you typed `deuce sweep` in a session, use `/deuce:sweep` or ask for a cleanup. From a clone, run `plugins/deuce/cli/deuce`.
+
 ## 0.1.2
 
 ### Changed

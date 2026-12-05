@@ -16,7 +16,7 @@ The same commands CI runs:
 
 ```bash
 ruff check .
-shellcheck bin/deuce evals/*/setup.sh docs/baseline-check.sh
+shellcheck cli/deuce evals/*/setup.sh docs/baseline-check.sh
 python3 -m pytest tests -v
 ```
 
@@ -44,7 +44,7 @@ The test suite makes no network calls and never touches your repositories, your 
 | `deuce/report.py` | The JSON report and the text output. |
 | `deuce/config.py` | Protected names: defaults, `.deuce.toml`, `DEUCE_PROTECT`. A small TOML reader for Python 3.10. |
 | `deuce/cli.py` | Arguments, exit codes, `undo`. |
-| `bin/deuce` | POSIX sh launcher that finds Python 3.10+ and runs the package isolated (`-I`). On PATH when the plugin is enabled. |
+| `cli/deuce` | POSIX sh launcher that finds Python 3.10+ and runs the package isolated (`-I`). The commands and the skill call it as `${CLAUDE_PLUGIN_ROOT}/cli/deuce`. |
 | `commands/`, `skills/deuce/SKILL.md` | `/deuce:sweep`, `/deuce:status` and the skill. |
 | `evals/` | `claude plugin eval` cases. Not run in CI. |
 
@@ -54,7 +54,7 @@ The test suite makes no network calls and never touches your repositories, your 
 |---|---|
 | `test_sweep.py` | `deuce sweep` end to end against real git: merge, squash and rebase merges, gh evidence, and one test per refusal, each checking that nothing was touched. The lock and the audit log. |
 | `test_status_undo.py` | `deuce status` and `deuce undo --last`. |
-| `test_cli.py` | Usage errors, `.deuce.toml`, and `bin/deuce` (isolation, symlinks, `DEUCE_PYTHON`). |
+| `test_cli.py` | Usage errors, `.deuce.toml`, and `cli/deuce` (isolation, symlinks, `DEUCE_PYTHON`). |
 | `test_docs.py` | The README, SKILL.md, the commands and the manifests match the code: exit codes, flags and defaults, rules, the JSON shape, audit log columns, the version, and that no command pre-approves `--apply`. |
 
 `conftest.py` gives every test a temp `HOME`, an empty global git config, a temp `DEUCE_STATE_DIR`, and a `PATH` built from symlinks to git and the few tools the launcher needs, so a real `gh` on the machine is never found. The `sandbox` fixture builds a bare repository as the remote, a clone with `main`, and helpers for branches, worktrees and the three kinds of merge (done in a second clone, as GitHub would). The `fake_gh` fixture puts `tests/fakes/gh` on PATH; it answers `gh pr list` from canned data and logs its calls.

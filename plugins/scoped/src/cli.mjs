@@ -1,5 +1,5 @@
-// `scoped`: the human side of the claims db. On PATH while the plugin is enabled (Claude Code
-// adds the plugin's bin/ to the Bash tool's PATH), or via `npm link` / `npx scoped`.
+// `scoped`: the human side of the claims db. The plugin's commands run it as
+// ${CLAUDE_PLUGIN_ROOT}/cli/scoped; from a clone, `node cli/scoped`, `npm link` or `npx scoped`.
 //
 // Only node: builtins, and node:sqlite is loaded after the version check, so `scoped doctor`
 // can explain an old Node instead of crashing on it.
@@ -162,7 +162,7 @@ const commands = {
 
 function mcpProbe(timeoutMs) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(ROOT, "bin", "scoped-mcp")], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [path.join(ROOT, "cli", "scoped-mcp")], { stdio: ["pipe", "pipe", "pipe"] });
     let buf = "";
     let stderr = "";
     let done = false;
@@ -285,7 +285,7 @@ async function doctor() {
   if (!problem) {
     const probe = await mcpProbe(Number(process.env.SCOPED_MCP_TIMEOUT_MS) || 60000);
     if (probe.ok && ["check", "claim", "release", "status"].every((t) => probe.tools.includes(t))) report("ok", `MCP server answers initialize and tools/list (${probe.tools.join(", ")})`);
-    else report("FAIL", `MCP server not reachable via ${path.join(ROOT, "bin", "scoped-mcp")}: ${probe.ok ? `tools: ${probe.tools.join(", ")}` : probe.why}`);
+    else report("FAIL", `MCP server not reachable via ${path.join(ROOT, "cli", "scoped-mcp")}: ${probe.ok ? `tools: ${probe.tools.join(", ")}` : probe.why}`);
   }
 
   // Hook latency

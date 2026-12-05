@@ -40,7 +40,7 @@ claude plugin marketplace add OrenSegal/sous
 claude plugin install scoped@sous
 ```
 
-The plugin registers the hooks, the MCP server, the `scoped` CLI (the plugin's `bin/` is on the Bash tool's `PATH`) and the `/scoped:*` slash commands. On first start the MCP launcher installs the server's runtime dependencies into `${CLAUDE_PLUGIN_DATA}/deps/<lockfile hash>/` with `npm ci --omit=dev --ignore-scripts`, in a temp dir that is renamed into place, so it survives plugin updates, works on a read-only plugin directory, and two sessions starting together don't corrupt it. That needs `npm` and the network once. Without them the server does not start and says why on stderr (`/mcp` shows it); the hooks and the CLI need no dependencies and keep enforcing.
+The plugin registers the hooks, the MCP server, the `scoped` CLI and the `/scoped:*` slash commands. The commands run the CLI by its path, `${CLAUDE_PLUGIN_ROOT}/cli/scoped`. The plugin does not put `scoped` on `PATH`: claude.ai refuses a plugin with a `bin/` folder. On first start the MCP launcher installs the server's runtime dependencies into `${CLAUDE_PLUGIN_DATA}/deps/<lockfile hash>/` with `npm ci --omit=dev --ignore-scripts`, in a temp dir that is renamed into place, so it survives plugin updates, works on a read-only plugin directory, and two sessions starting together don't corrupt it. That needs `npm` and the network once. Without them the server does not start and says why on stderr (`/mcp` shows it); the hooks and the CLI need no dependencies and keep enforcing.
 
 ### From a clone
 
@@ -53,9 +53,9 @@ npm install
 npm run setup
 ```
 
-`npm run setup` registers the MCP server at user scope (`claude mcp add scoped --scope user -- node <repo>/bin/scoped-mcp`) and adds the `SessionStart`, `SessionEnd` and `PreToolUse` hooks to the global `~/.claude/settings.json`, written atomically. It is safe to re-run: anything already registered, at any scope or from any checkout path, is left alone. It refuses, changing nothing, when scoped is already installed as a plugin, because every hook would then run twice (`--force` overrides). Restart running sessions afterwards. `npm run uninstall` removes only what setup added.
+`npm run setup` registers the MCP server at user scope (`claude mcp add scoped --scope user -- node <repo>/cli/scoped-mcp`) and adds the `SessionStart`, `SessionEnd` and `PreToolUse` hooks to the global `~/.claude/settings.json`, written atomically. A registration of the old `<repo>/bin/scoped-mcp` path (before 0.5.2) gets a warning with the command that re-registers it. It is safe to re-run: anything already registered, at any scope or from any checkout path, is left alone. It refuses, changing nothing, when scoped is already installed as a plugin, because every hook would then run twice (`--force` overrides). Restart running sessions afterwards. `npm run uninstall` removes only what setup added.
 
-From a clone the CLI is `node bin/scoped`, or `npm link` to put `scoped` on your `PATH`.
+From a clone the CLI is `node cli/scoped`, or `npm link` to put `scoped` on your `PATH`.
 
 <details>
 <summary>Manual setup, without the setup script</summary>

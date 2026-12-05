@@ -1,4 +1,4 @@
-"""Usage errors (exit 2), the .deuce.toml reader, and the bin/deuce launcher."""
+"""Usage errors (exit 2), the .deuce.toml reader, and the cli/deuce launcher."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import deuce
 from conftest import ROOT, git, run
 from deuce import cli, config
 
-LAUNCHER = ROOT / "bin" / "deuce"
+LAUNCHER = ROOT / "cli" / "deuce"
 
 
 # ── Usage errors ────────────────────────────────────────────────────────────
@@ -98,7 +98,7 @@ def test_protected_matching(name, pattern):
     assert config.protected_by(name, config.DEFAULT_PROTECT) == pattern
 
 
-# ── bin/deuce ───────────────────────────────────────────────────────────────
+# ── cli/deuce ───────────────────────────────────────────────────────────────
 
 def _launch(*args, cwd=None, env=None):
     return subprocess.run([str(LAUNCHER), *args], capture_output=True, text=True, cwd=cwd,

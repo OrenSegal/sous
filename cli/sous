@@ -2139,12 +2139,26 @@ def tests_ran(log, minimum=None):
     return res.returncode, (res.stdout + res.stderr).strip()
 
 
+def scoped_plugin_cli():
+    """cli/scoped of an installed scoped plugin. The plugin keeps its CLI in cli/, which
+    Claude Code does not put on the Bash tool's PATH."""
+    for name, entries in sorted(_dict(read_json_quiet(INSTALLED_PLUGINS).get("plugins")).items()):
+        if name.split("@", 1)[0] != "scoped":
+            continue
+        for e in entries if isinstance(entries, list) else []:
+            ip = _dict(e).get("installPath")
+            exe = os.path.join(ip, "cli", "scoped") if isinstance(ip, str) else ""
+            if exe and os.access(exe, os.X_OK):
+                return exe
+    return None
+
+
 def scoped_claims():
     """(claims, note): scoped's active claims, or None and why there are none to read.
     scoped is optional: absent or failing, nothing here fails because of it."""
-    exe = shutil.which("scoped")
+    exe = shutil.which("scoped") or scoped_plugin_cli()
     if not exe:
-        return None, "scoped not on PATH"
+        return None, "scoped not on PATH and no scoped plugin installed"
     try:
         res = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=20)
         claims = json.loads(res.stdout).get("claims") if res.returncode == 0 else None

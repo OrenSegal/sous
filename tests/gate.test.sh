@@ -233,6 +233,14 @@ cp "$WORK/out.txt" "$WORK/last.txt"; seen "names the session" "FAIL +scoped.*abc
 printf '{"active_claims":1,"claims":[{"file_path":"%s","issue_id":"ENG-1","session_id":"abcd1234ef","claimed_at":1,"ttl_seconds":900}]}\n' "$R/README.md" >"$SCOPED_FAKE_JSON"
 expect "a claim on an unchanged file passes" 0 env PATH="$WORK/bin:$PATH" sh -c 'cd "$1" && python3 "$2" gate' _ "$R" "$SOUS"
 expect "a scoped error is never a failure" 0 env SCOPED_FAKE_FAIL=1 PATH="$WORK/bin:$PATH" sh -c 'cd "$1" && python3 "$2" gate' _ "$R" "$SOUS"
+# The scoped plugin keeps its CLI in cli/, off PATH: gate finds it through installed_plugins.json.
+mkdir -p "$WORK/plug/scoped/cli" "$HOME/.claude/plugins"
+cp "$WORK/bin/scoped" "$WORK/plug/scoped/cli/scoped"
+printf '{"version":2,"plugins":{"scoped@sous":[{"scope":"user","installPath":"%s"}]}}\n' "$WORK/plug/scoped" >"$HOME/.claude/plugins/installed_plugins.json"
+printf '{"active_claims":1,"claims":[{"file_path":"%s","issue_id":"ENG-1","session_id":"abcd1234ef","claimed_at":1,"ttl_seconds":900}]}\n' "$R/app.py" >"$SCOPED_FAKE_JSON"
+expect "the scoped plugin's cli/scoped is read when scoped is not on PATH" 1 gate
+seen "names the session from the plugin's CLI" "FAIL +scoped.*abcd1234"
+rm "$HOME/.claude/plugins/installed_plugins.json"
 
 # --- Linked worktrees, for real: `git worktree add`, a path with a space, and a
 # worktree nested in the main checkout (where Claude Code puts its own).

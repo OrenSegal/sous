@@ -8,8 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 
 const codeFiles = () =>
-  ["src", "hooks", "scripts", "bin"].flatMap((d) =>
-    fs.readdirSync(path.join(root, d)).filter((f) => f.endsWith(".mjs") || d === "bin" && !f.endsWith(".json")).map((f) => path.join(d, f))
+  ["src", "hooks", "scripts", "cli"].flatMap((d) =>
+    fs.readdirSync(path.join(root, d)).filter((f) => f.endsWith(".mjs") || d === "cli" && !f.endsWith(".json")).map((f) => path.join(d, f))
   );
 
 // package.json is the one place the version is written by hand. JSON manifests can't import it,
@@ -71,7 +71,7 @@ test("every plugin hook and the MCP launcher point at a file that exists and run
   const launcher = args[0].replace("${CLAUDE_PLUGIN_ROOT}", root);
   assert.ok(fs.existsSync(launcher), `missing MCP launcher: ${args[0]}`);
   // Also on PATH as a command while the plugin is enabled, so keep it executable.
-  assert.ok(fs.statSync(launcher).mode & 0o111, "bin/scoped-mcp must be executable");
+  assert.ok(fs.statSync(launcher).mode & 0o111, "cli/scoped-mcp must be executable");
 });
 
 // A root .mcp.json is also a project-scope MCP config for any session opened in a clone, where
