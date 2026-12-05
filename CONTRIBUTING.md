@@ -29,6 +29,7 @@ bash tests/lib.test.sh            # pure lib/ modules, no HOME
 bash tests/ssot.test.sh           # guard and Python agree: versions, log path, log row shape
 bash tests/gate.test.sh           # throwaway repos and worktrees; temp HOME
 bash tests/fleet.test.sh
+bash tests/aftermath.test.sh     # synthetic transcripts, one fixture per class
 shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh
 ruff check bin/sous lib           # settings in ruff.toml
 claude plugin validate . --strict

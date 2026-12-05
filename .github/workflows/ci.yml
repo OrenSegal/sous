@@ -63,6 +63,11 @@ jobs:
       - name: lib and single sources of truth on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'
         run: /bin/bash tests/lib.test.sh && /bin/bash tests/ssot.test.sh
+      - name: aftermath (what the agent does after a block) on synthetic transcripts
+        run: bash tests/aftermath.test.sh
+      - name: aftermath on bash 3.2 (macOS system bash)
+        if: runner.os == 'macOS'
+        run: /bin/bash tests/aftermath.test.sh
       - name: python syntax
         run: python3 -m py_compile bin/sous lib/*.py
       - name: validate plugin

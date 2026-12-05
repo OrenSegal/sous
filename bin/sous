@@ -33,6 +33,8 @@ Usage:
                                                        hooks, bin/, MCP servers and tool requests as
                                                        reviewed; doctor and gate name what changes next
   sous report    [--days=N]                            what the guard blocked, and how to tune it
+  sous aftermath [PATH] [--json] [--examples=N] [--log=FILE]  what the agent did after each block: comply, ask,
+                                                       retry-same, circumvent (PATH: ~/.claude/projects)
   sous lint      [DIR] [--fix] [--dry-run]             "never X" lines in CLAUDE.md / AGENTS.md that no deny rule
                                                        or guard rule enforces; --fix adds them as deny rules
   sous gate      [DIR] [--base REF] [--json] [--test-log=FILE] [--transcript=FILE.jsonl]
@@ -87,6 +89,7 @@ SOUS_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file_
 sys.path.insert(0, SOUS_LIB)
 import sous_blocks  # noqa: E402
 import sous_compile  # noqa: E402
+import sous_aftermath  # noqa: E402
 import sous_lint  # noqa: E402
 import sous_scan  # noqa: E402
 
@@ -2538,6 +2541,7 @@ OPTIONS = {
     "probe": {"--record"},
     "accept": set(),
     "report": {"--days="},
+    "aftermath": {"--json", "--examples=", "--log="},
     "lint": {"--fix", "--dry-run"},
     "compile": {"--to=", "--write", "--remove"},
     "marketplace-check": {"--offline", "--timeout="},
@@ -2548,6 +2552,17 @@ NEEDS_DIR = {
     "install", "upgrade", "uninstall", "doctor", "status", "marketplace-check", "lint", "gate", "fleet", "compile",
     "accept",
 }
+
+
+def aftermath(pos, opts):
+    ex = opts.get("--examples", "0")
+    if not ex.isdigit():
+        return usage(f"--examples wants a whole number, got {ex!r}")
+    files, blocks, joined = sous_aftermath.analyse(pos or ["~/.claude/projects"], opts.get("--log", BLOCK_LOG))
+    s = sous_aftermath.summary(files, blocks, joined)
+    out = sous_aftermath.to_json if opts.get("--json") else sous_aftermath.render
+    print(out(s, blocks, int(ex)), end="")
+    return 0
 
 
 def usage(msg):
@@ -2581,6 +2596,8 @@ def main(argv):
             pos.append(a)
     if len(pos) > 1:
         return usage(f"`sous {cmd}` takes at most one directory, got: {' '.join(pos)}")
+    if cmd == "aftermath":
+        return aftermath(pos, opts)
     default = SOUS_ROOT if cmd == "marketplace-check" else os.getcwd()
     root = os.path.realpath(os.path.expanduser(pos[0]) if pos else default)
     if cmd in NEEDS_DIR and not os.path.isdir(root):

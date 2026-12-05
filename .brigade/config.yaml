@@ -7,7 +7,7 @@ stacks:
   sous:
     setup: python3 -m pip install -q pytest==9.2.0
     fast: shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh evals/*/setup.sh && uvx ruff@0.17.4 check bin/sous lib && python3 -m py_compile bin/sous lib/*.py && python3 bin/sous marketplace-check --offline
-    verify: bash tests/sous-guard.test.sh && bash tests/adversarial.test.sh && bash tests/rules.test.sh && bash tests/tests-ran.test.sh && bash tests/tests-weakened.test.sh && bash tests/fast-gates.test.sh && bash tests/install.test.sh && bash tests/gate.test.sh && bash tests/fleet.test.sh && bash tests/lib.test.sh && bash tests/ssot.test.sh
+    verify: bash tests/sous-guard.test.sh && bash tests/adversarial.test.sh && bash tests/rules.test.sh && bash tests/tests-ran.test.sh && bash tests/tests-weakened.test.sh && bash tests/fast-gates.test.sh && bash tests/install.test.sh && bash tests/gate.test.sh && bash tests/fleet.test.sh && bash tests/lib.test.sh && bash tests/ssot.test.sh && bash tests/aftermath.test.sh
   plugin-manifests:
     fast: npx -y @anthropic-ai/claude-code@2.1.322 --version >/dev/null && for t in . .claude-plugin/plugin.json .claude-plugin/marketplace.json commands agents skills mods/handoff plugins/*/; do npx -y @anthropic-ai/claude-code@2.1.322 plugin validate "$t" --strict || exit 1; done
     verify: npx -y @anthropic-ai/claude-code@2.1.322 plugin test mods/handoff && npx -y @anthropic-ai/claude-code@2.1.322 plugin test plugins/blast-shield

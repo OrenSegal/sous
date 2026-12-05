@@ -399,6 +399,8 @@ prove it. `sous probe` prints prompts to paste into a fresh session; once they
 all hold, `sous probe --record DIR` stores a fingerprint of the permissions and
 sandbox settings, and doctor notices when they change.
 
+`sous aftermath [PATH] [--json] [--examples=N]`: what the agent did after each guard, hook, permission or sandbox block (comply, ask, retry-same, circumvent), with the circumvention rate and a Wilson 95% interval, and the blocks that its next steps show were not needed. See [docs/aftermath.md](docs/aftermath.md).
+
 ## Gate and fleet
 
 `sous gate [DIR] [--base REF]` exits 0 only when the branch is safe to merge.

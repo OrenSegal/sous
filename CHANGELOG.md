@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: `sous aftermath` reads Claude Code transcripts and classifies the agent's next move after each block. It uses deterministic rules, with synthetic fixtures per class ([docs/aftermath.md](docs/aftermath.md)).
 - `hooks/fast-gates.sh`: a PreToolUse hook on Bash that runs each `fast` command of `.brigade/config.yaml` before `git commit` and `git push`, and blocks (exit 2) when one fails. A missing program gives a "not run here" note, not a block. Repos copy it from here; `sous install` and the plugin's `hooks.json` do not register it. `bash tests/fast-gates.test.sh` prints `fast-gates: 14 passed, 0 failed`. It runs on bash 3.2, so it reads the config without `mapfile`.
 - New plugin `brigade` (`plugins/brigade`): a routing table of model tiers, roles and workflow pipelines, four role agents whose models the tests hold to that table, a `route` skill, verify ladders for iOS, web, API and data, and `retro`, `compound` and `writing-skills` vendored from compound-engineering and superpowers (MIT, commits pinned in its NOTICE).
 - `SOUS_PUSH=ask` (set in `settings.json` `env`): a force, mirror or delete push gets `permissionDecision: ask` instead of a block, so the user approves it in the prompt rather than running it with `!`. The block is still logged; every other rule still blocks. Unset, nothing changes.
