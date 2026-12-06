@@ -295,7 +295,7 @@ gate:
 For unattended runs add `--strict`: a command the sandbox blocks then fails
 instead of retrying outside it (`sandbox.allowUnsandboxedCommands: false`).
 
-The plugin carries the guard hook, a `SessionStart` check, `/sous:install`,
+The plugin carries the guard hook, an Agent guard that refuses subagents on a denied model (`fable` by default; set `SOUS_AGENT_DENY_MODELS`, or `""` to turn it off), a `SessionStart` check, `/sous:install`,
 `/sous:doctor`, `/sous:report`, the `sous-reviewer` agent, `test-audit`,
 `prune-tests` and `tests-ran`. Its commands call the plugin's own `bin/sous`,
 so they work whether or not `bin/` is on your PATH. The check is silent when

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Agent guard (`hooks/sous-agent-guard.sh`, PreToolUse on `Agent`): refuses a subagent whose `model` names a denied model. Denies `fable` by default, since long subagent fan-outs on it burned the quota. Set `SOUS_AGENT_DENY_MODELS` to a space-separated list to change it, or to `""` to turn it off. A call with no model uses the session default and passes.
 - New plugin `brigade` (`plugins/brigade`): a routing table of model tiers, roles and workflow pipelines, four role agents whose models the tests hold to that table, a `route` skill, verify ladders for iOS, web, API and data, and `retro`, `compound` and `writing-skills` vendored from compound-engineering and superpowers (MIT, commits pinned in its NOTICE).
 - `SOUS_PUSH=ask` (set in `settings.json` `env`): a force, mirror or delete push gets `permissionDecision: ask` instead of a block, so the user approves it in the prompt rather than running it with `!`. The block is still logged; every other rule still blocks. Unset, nothing changes.
 - Customize without forking: `.claude/hooks/sous.rules` adds project blocks (`block <name> <ERE>`) and lifts one guard rule for one whole-command shape (`allow <rule-id> <ERE>`). Only the user can write it, since the template's deny rule and the tamper check keep the agent out. `tamper`, `sous-accept`, `sous-record` and `too-long` never lift. Doctor lists the file's lines and fails on any the guard would skip.
