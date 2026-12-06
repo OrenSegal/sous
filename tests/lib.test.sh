@@ -66,6 +66,24 @@ expect("commands: only rows with a command", [("force push", "git push -f origin
 text4 = sous_blocks.render_report(log4, 7)
 expect("render_report: lists recent commands", True, "force push: git push -f origin main" in text4)
 
+# corpus: the command column is agent-written, so each row must quote it whole.
+import shlex  # noqa: E402
+logc = os.path.join(tmp, "blocksc.tsv")
+evil = "cat .env' ; touch PWNED ; echo '"
+with open(logc, "w") as f:
+    for cmd, rule in ((evil, "secrets-path"), (evil, "secrets-path"), ("rm -rf vendor", "rm-recursive"),
+                      ("cat KEY=*** .env", "secrets-path"), ("cat .env " + "x" * 200, "secrets-path")):
+        f.write(f"{now}\tBLOCKED (sous): r. x\t/p\t{cmd}\t{rule}\n")
+    f.write(f"{now - 40 * 86400}\tBLOCKED (sous): old. x\t/p\tgit push -f\tforce-push\n")
+rowsc = sous_blocks.corpus(logc, 30)
+expect("corpus: most blocked first, with count and rule", True, rowsc[0].endswith("  # 2x, secrets-path"))
+expect("corpus: a row splits back to exactly the logged command",
+       ["check", "2", evil], shlex.split(rowsc[0].split("  # ")[0]))
+expect("corpus: masked and cut commands are counted, not printed",
+       ["# 2 more block(s) had masked or cut commands and can't be replayed"], [r for r in rowsc if r.startswith("#")])
+expect("corpus: three rows, old blocks left out", 3, len(rowsc))
+expect("corpus: no log, no rows", [], sous_blocks.corpus(os.path.join(tmp, "none"), 30))
+
 expect("span_kind path", "path", sous_lint.span_kind(".env"))
 expect("span_kind url is nothing", None, sous_lint.span_kind("https://x.y"))
 expect("span_kind metachars are nothing", None, sous_lint.span_kind("a | b"))
