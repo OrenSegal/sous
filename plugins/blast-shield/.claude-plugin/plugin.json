@@ -1,6 +1,6 @@
 {
   "name": "blast-shield",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Holds risky shell commands (rm, git reset/clean/force-push, kubectl, terraform, docker, SQL and more) and payment tool calls, shows what they would change, and runs them only on your say-so.",
   "author": {
     "name": "Oren Segal"

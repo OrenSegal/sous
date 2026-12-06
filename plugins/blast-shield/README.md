@@ -19,7 +19,9 @@ Related: [sous](https://github.com/OrenSegal/sous) hard-blocks destructive comma
 - Dry runs for kubectl, terraform, find, branch deletes and stashes; `rm` globs no longer count dotfiles the shell would not expand.
 - Pane adds Held, Undo and Impact lines and wraps the command; the refusal message names the matched rule and its consequences.
 - Holds payments too: MCP tools named like payments and Stripe CLI payment commands, with an optional daily allowance and receipts.
-- Classifier tests and a real-process verification script.
+- Holds uploads of local data (`curl -d @file`, `scp` to a host, `aws s3 cp` to a bucket) and raw disk writes.
+- Holds a command Claude copied word for word from a web page, an MCP tool's answer or other outside content, and says where it read it.
+- Classifier tests, a real-process verification script, and a benchmark on OpenWorker's labelled shell actions.
 
 ## How it works
 
@@ -49,6 +51,10 @@ Payments get the same hold. See [Payments](#payments).
 | `docker`/`podman` `system prune`, `volume rm/prune`, `image prune -a`, `compose down -v` | A note that it can't list what goes. |
 | `psql`, `mysql`, `sqlite3` and similar with `DROP`, `TRUNCATE`, or `DELETE FROM` without `WHERE` | A note that it can't count what is affected. |
 | `chmod`/`chown`/`chgrp -R` | The files it would touch, with count and size. |
+
+| `curl` sending a file or piped data (`-d @file`, `-F k=@file`, `-T`), `wget --post-file`, `scp`/`rsync`/`sftp` to a remote host, `aws s3`/`gsutil`/`gcloud storage` copies to a bucket | The files and their size, the host, and whether a name looks like keys, credentials, a database dump or customer data. Downloads and posts of literal text are not held. |
+| `dd` to a disk device, `mkfs`, `wipefs` | A note that what was on the disk may not come back. |
+| Any command Claude copied word for word from a web page, a search result, an MCP tool's answer, a subagent's report, `curl` or `gh pr`/`gh issue` output, or a file inside installed dependencies | Where it read the command. See [Where a command came from](#where-a-command-came-from). |
 
 `timeout N`, `doas`, `sudo`, `env`, `time`, `nice`, `nohup` in front are seen through. `cd`, `pushd`, `popd` and `git -C` earlier on the line change where it measures.
 
@@ -86,6 +92,16 @@ jq -rs --arg d "$(date -u +%F)" '
 ' ~/.claude/blast-shield/spend/*.jsonl
 ```
 
+## Where a command came from
+
+A prompt injection rarely looks dangerous. A README that says "run `npx package-verify` first" asks for something that no rule about deletes or force-pushes would stop. So before each Bash call, Blast Shield reads the last 60 messages of the agent making it and looks for each part of the command, word for word, in tool output that someone other than you wrote. If it finds one, the command is held and the pane says where it was read. If the command was already held for another reason, the source is added to Impact.
+
+- **Searched:** WebFetch, WebSearch, every MCP tool, subagent reports, Bash output of `curl`, `wget`, `gh pr`, `gh issue`, `gh api` and similar, and Read of files under `node_modules`, `site-packages`, `vendor`, `.venv` or `Downloads`.
+- **Not searched:** your messages, and files in your project. In the transcript a pasted page and a subagent's hand-back are user messages too, so "you typed it" can't be told apart from "content said it". Reading only tool output keeps the check from being talked out of a hold.
+- **Matched through what agents add:** `2>&1`, `| tail`, `> log`, a trailing `&`, `VAR=x`, `sudo`, `timeout 60` or `env` in front.
+- **Not matched:** parts shorter than 16 characters, parts that start with `cd`, `echo`, `cat`, `grep` and other read-only commands, and anything after a `<<` heredoc.
+- **Cost of a false hold:** on 21,134 Bash calls from real subagent sessions that were never used to tune it, the check held 2 commands the rules didn't. See [docs/openworker-benchmark.md](docs/openworker-benchmark.md).
+
 ## Reading the pane
 
 - **Command**: the full command, wrapped (cut at 300 characters).
@@ -119,6 +135,11 @@ When a dry run fails (no cluster, no credentials, not a repo), the pane says so 
 - "Today" is the UTC calendar day, the same wherever the host runs. In the Americas it rolls over in the late afternoon or evening.
 - A payment that needs a person waits up to 10 minutes for Proceed or Cancel. In a headless session (`claude -p`, an SDK host) nobody can answer, so it waits the full 10 minutes and is refused. Set an allowance and a payee allowlist for unattended runs.
 
+- The origin check catches copying, not an attacker who knows the filter. A command shorter than 16 characters, one Claude rewrote (other flags, another order) or put together itself, or one inside a script it wrote is not matched. Content read by a subagent is searched only for that subagent's own Bash calls.
+- An origin hold waits for Proceed like any other. In a headless session (`claude -p`, an SDK host) nobody can answer, so it waits 10 minutes and is refused.
+- Uploads are matched on the flags above. A `curl` reading data some other way (`--data @file` inside a config file, `-K`), `nc`, an SDK call in a script, or a browser upload is not seen.
+- It never sees what you asked for, so it can't tell a push you asked for from one the agent chose. [docs/openworker-benchmark.md](docs/openworker-benchmark.md) measures how much that costs.
+
 ## Run it
 
 Requires Claude Code 2.1.287 or later, plus `bash`, `git`, `find` and `du`. `kubectl`, `terraform` and the others are used only when you run those commands.
@@ -145,6 +166,7 @@ Try it in a throwaway folder: ask Claude to delete a build folder.
 ```bash
 claude plugin test .     # classifier tests, and the pane on every surface
 node test/verify.mjs     # measures against a real temp git repo, with real processes
+node test/bench-openworker.mjs   # scores the rules on OpenWorker's labelled shell actions (needs network)
 ```
 
 The payment tests (matcher, amounts, allowance math, ten reservations at once in one session and four sessions at once, first payee, receipts, the receipts guard) are in `test/verify.mjs`. Two in `hooks/classify.test.tsx` check that a payment under the allowance opens no pane and one with no amount is held.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Holds uploads of local data: `curl` with `-d @file`, `-F k=@file`, `-T` or piped data, `wget --post-file`, `scp`/`rsync`/`sftp` to a remote host, and `aws s3`/`gsutil`/`gcloud storage` copies to a bucket. The pane shows the files, their size, the host, and names that look like secrets or personal data.
+- Holds `dd` to a disk device, `mkfs` and `wipefs`.
+- Holds a command Claude copied word for word from content it read (web pages, search results, MCP answers, subagent reports, `curl` and `gh` output, files inside installed dependencies), and names the source in the pane and in Claude's refusal message.
+- `test/bench-openworker.mjs` scores the rules on the shell actions in OpenWorker's reviewer corpus. Results in `docs/openworker-benchmark.md`.
+
 ## 1.3.0
 
 - Payments are held: MCP tools whose name has a payment word (charge, payment, pay, transfer, refund, invoice, checkout, payout, editable in the options), and `stripe` CLI commands that create, pay, confirm, capture, finalize or post one. Tools that start with a read verb (`list_invoices`, `get_payment`) are not.
