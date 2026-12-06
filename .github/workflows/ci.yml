@@ -43,9 +43,11 @@ jobs:
         run: bash tests/tests-ran.test.sh
       - name: tests-weakened table
         run: bash tests/tests-weakened.test.sh
+      - name: agent guard table
+        run: bash tests/agent-guard.test.sh
       - name: tables on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'
-        run: /bin/bash tests/sous-guard.test.sh && /bin/bash tests/adversarial.test.sh && /bin/bash tests/rules.test.sh && /bin/bash tests/tests-ran.test.sh && /bin/bash tests/tests-weakened.test.sh
+        run: /bin/bash tests/sous-guard.test.sh && /bin/bash tests/adversarial.test.sh && /bin/bash tests/rules.test.sh && /bin/bash tests/tests-ran.test.sh && /bin/bash tests/tests-weakened.test.sh && /bin/bash tests/agent-guard.test.sh
       - name: install + doctor
         run: bash tests/install.test.sh
       - name: install + doctor on bash 3.2 (macOS system bash)
