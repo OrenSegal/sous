@@ -1,0 +1,45 @@
+name: drift-fix
+# On a pull request from this repo, fix the repo facts a machine can (python3 lib/sous_drift.py
+# --fix), commit the fix to the branch, and start ci.yml on it: a GITHUB_TOKEN push starts no
+# run of its own, a dispatch does. Fork PRs get no write token; ci.yml's drift job names the
+# problem there. A fix to .github/ can't be pushed with GITHUB_TOKEN, so that one fails instead.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drift-fix-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  fix:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+      - name: fix, commit, run CI on the fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if python3 lib/sous_drift.py; then exit 0; fi
+          python3 lib/sous_drift.py --fix || { echo "::error::drift left that needs a person (above)"; exit 1; }
+          if git diff --name-only | grep -q '^\.github/'; then
+            git diff
+            echo "::error::the fix changes .github/, which GITHUB_TOKEN can't push: run python3 lib/sous_drift.py --fix and commit"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "Fix repo drift (python3 lib/sous_drift.py --fix)"
+          git push origin "HEAD:$BRANCH"
+          gh workflow run ci.yml --ref "$BRANCH"
+          echo "::notice::drift fixed in $(git rev-parse --short HEAD); ci.yml started on it"

@@ -4,11 +4,23 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+  # drift-fix.yml starts this after pushing a fix: a GITHUB_TOKEN push starts no run.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Repo facts quoted in several files, in under a second, so drift shows before the
+  # long suites finish. drift-fix.yml fixes it on pull requests from this repo.
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: repo facts agree (python3 lib/sous_drift.py --fix fixes what it can)
+        run: python3 lib/sous_drift.py
+
   test:
     timeout-minutes: 30
     strategy:
