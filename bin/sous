@@ -32,7 +32,9 @@ Usage:
   sous accept    [DIR]                                 record the MCP servers and each enabled plugin's
                                                        hooks, bin/, MCP servers and tool requests as
                                                        reviewed; doctor and gate name what changes next
-  sous report    [--days=N]                            what the guard blocked, and how to tune it
+  sous report    [--days=N] [--corpus]                 what the guard blocked, and how to tune it; --corpus
+                                                       prints each blocked command as a check row for
+                                                       tests/adversarial.test.sh (proposals; writes nothing)
   sous lint      [DIR] [--fix] [--dry-run]             "never X" lines in CLAUDE.md / AGENTS.md that no deny rule
                                                        or guard rule enforces; --fix adds them as deny rules
   sous gate      [DIR] [--base REF] [--json] [--test-log=FILE] [--transcript=FILE.jsonl]
@@ -2537,7 +2539,7 @@ OPTIONS = {
     "check": {"--hook", "--stop"},
     "probe": {"--record"},
     "accept": set(),
-    "report": {"--days="},
+    "report": {"--days=", "--corpus"},
     "lint": {"--fix", "--dry-run"},
     "compile": {"--to=", "--write", "--remove"},
     "marketplace-check": {"--offline", "--timeout="},
@@ -2633,6 +2635,10 @@ def main(argv):
     days = opts.get("--days", "30")
     if not days.isdigit() or int(days) < 1:
         return usage(f"--days wants a positive whole number, got {days!r}")
+    if opts.get("--corpus"):
+        for row in sous_blocks.corpus(BLOCK_LOG, int(days)):
+            print(row)
+        return 0
     print(sous_blocks.render_report(BLOCK_LOG, int(days)), end="")
     return 0
 

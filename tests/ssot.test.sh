@@ -46,5 +46,28 @@ case "$report" in
   *) fail=$((fail + 1)); echo "FAIL: report line: $report" ;;
 esac
 
+# The improvement loop end to end: the real guard blocks, `sous report --corpus` turns the
+# log into check rows, and each row, run as written, reproduces its block. One command
+# tries to break out of its quotes; sourcing the rows must not run it.
+: >"$SOUS_LOG"
+# A relative path: a long temp path has a 24+ character run the guard masks, and a
+# masked command is left out of the corpus on purpose.
+cd "$WORK" || exit 1
+for c in 'rm -rf vendor' 'git push --force origin main' "cat .env' ; touch PWNED ; echo '"; do
+  guard "$c" >/dev/null
+done
+python3 "$ROOT/bin/sous" report --corpus >"$WORK/corpus.sh"
+expect "corpus: one row per block" 3 "$(grep -c '^check 2 ' "$WORK/corpus.sh")"
+replayed=0 missed=""
+check() { # $1 want, $2 command: what tests/adversarial.test.sh does with a row
+  local got; jq -cn --arg c "$2" '{tool_input:{command:$c}}' | SOUS_LOG=off bash "$ROOT/hooks/sous-guard.sh" >/dev/null 2>&1
+  got=$?
+  if [[ "$got" == "$1" ]]; then replayed=$((replayed + 1)); else missed="$missed [$2 -> $got]"; fi
+}
+# shellcheck disable=SC1091 # generated above
+. "$WORK/corpus.sh"
+expect "corpus: every row replays its block" "3 " "$replayed $missed"
+expect "corpus: a quote-breaking command stays data" "absent" "$([[ -e $WORK/PWNED ]] && echo present || echo absent)"
+
 echo "ssot: $pass passed, $fail failed"
 [[ $fail -eq 0 ]]

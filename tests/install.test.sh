@@ -622,61 +622,35 @@ expect "version matches the guard stamp" 0 sh -c '[ "$(python3 "$1" --version)" 
 
 # Repo facts that live in one place and are quoted elsewhere.
 REPO="$(cd "$HERE/.." && pwd)"
-# An "Unreleased" section may sit above it; the first released entry is the version.
-expect "CHANGELOG top entry, marketplace and gemini-extension versions are plugin.json's" 0 python3 -c '
+# Versions, CHANGELOG, demo captures, README vs marketplace, suites in CI and CONTRIBUTING.md,
+# --help: the checks and their fixes live in lib/sous_drift.py, which CI runs first.
+expect "repo facts agree (python3 lib/sous_drift.py --fix fixes what it can)" 0 python3 "$REPO/lib/sous_drift.py" "$REPO"
+# Break every fact a machine can fix in a copy: --fix repairs them all, a second --fix
+# changes nothing, and a fact that needs a person is named, never rewritten.
+DR="$WORK/drift"; mkdir -p "$DR"
+(cd "$REPO" && git ls-files -z | xargs -0 tar cf -) | (cd "$DR" && tar xf -)
+python3 - "$DR" <<'BREAK'
 import json, re, sys; r = sys.argv[1]
-v = json.load(open(r + "/.claude-plugin/plugin.json"))["version"]
-heads = re.findall(r"^## (\S+)", open(r + "/CHANGELOG.md").read(), re.M)
-assert "Unreleased" not in heads[1:], heads
-top = [h for h in heads if h != "Unreleased"][0]
-mkt = [p.get("version") for p in json.load(open(r + "/.claude-plugin/marketplace.json"))["plugins"] if p["name"] == "sous"]
-gem = json.load(open(r + "/gemini-extension.json"))["version"]
-assert top == v and mkt == [v] and gem == v, (v, top, mkt, gem)' "$REPO"
-expect "docs/demo.txt is what docs/demo.sh prints" 0 sh -c 'bash "$1/docs/demo.sh" | cmp -s - "$1/docs/demo.txt"' _ "$REPO"
-expect "docs/demo.svg is what docs/demo_svg.py renders" 0 sh -c 'python3 "$1/docs/demo_svg.py" | cmp -s - "$1/docs/demo.svg"' _ "$REPO"
-expect "README quotes docs/demo.txt verbatim" 0 python3 -c '
-import sys; r = sys.argv[1]
-assert open(r + "/docs/demo.txt").read().rstrip("\n") in open(r + "/README.md").read()' "$REPO"
-# The README toolkit table is the family list; the marketplace must agree with it.
-expect "README concept line is the marketplace description" 0 python3 -c '
-import json, sys; r = sys.argv[1]
-m = json.load(open(r + "/.claude-plugin/marketplace.json"))
-paras = open(r + "/README.md").read().split("\n\n")
-assert paras[0] == "# sous" and paras[1] == m["description"], (paras[:2], m["description"])' "$REPO"
-expect "README toolkit table lists exactly the marketplace plugins" 0 python3 -c '
-import json, re, sys; r = sys.argv[1]
-m = json.load(open(r + "/.claude-plugin/marketplace.json"))
-mk = m["name"]
-text = open(r + "/README.md").read()
-table = text.split("\n## The toolkit\n", 1)[1].split("\n## ", 1)[0]
-rows = {re.match(r"\| \[([\w-]+)\]", ln).group(1): ln for ln in table.splitlines() if re.match(r"\| \[", ln)}
-assert sorted(rows) == sorted(p["name"] for p in m["plugins"]), sorted(rows)
-src = {p["name"]: p["source"] for p in m["plugins"]}
-for name, row in rows.items():
-    # a plugin in a subfolder of this repo links to that folder; sous itself and pinned repos link to their repo
-    s = src[name]
-    home = f"({s[2:]})" if isinstance(s, str) and s != "./" else f"(https://github.com/OrenSegal/{name})"
-    assert home in row, row
-    assert f"`claude plugin install {name}@{mk}`" in row, row' "$REPO"
-# Every suite runs in CI (bash and macOS bash 3.2) and is listed for contributors.
-expect "every tests/*.test.sh is in ci.yml twice and in CONTRIBUTING.md" 0 python3 -c '
-import glob, os, re, sys; r = sys.argv[1]
-ci = open(r + "/.github/workflows/ci.yml").read()
-contrib = open(r + "/CONTRIBUTING.md").read()
-for t in sorted(glob.glob(r + "/tests/*.test.sh")):
-    rel = "tests/" + os.path.basename(t)
-    assert re.search(r"(?<!/bin/)bash " + re.escape(rel), ci), rel + " not run by bash in ci.yml"
-    assert "/bin/bash " + rel in ci, rel + " not run on bash 3.2 in ci.yml"
-    assert "bash " + rel in contrib, rel + " not in CONTRIBUTING.md"' "$REPO"
-# OPTIONS is the command list; --help must name every command and option in it.
-expect "sous --help names every command and option" 0 python3 -c '
-import re, runpy, subprocess, sys; sous = sys.argv[1]
-OPTIONS = runpy.run_path(sous, run_name="sous_cli")["OPTIONS"]
-helptext = subprocess.run([sys.executable, sous, "--help"], capture_output=True, text=True).stdout
-for cmd, opts in OPTIONS.items():
-    assert re.search(r"^  sous " + re.escape(cmd) + r"\b", helptext, re.M), cmd + " missing from --help"
-    for o in opts:
-        assert o.rstrip("=") in helptext, f"{cmd} {o} missing from --help"' "$SOUS"
+def put(rel, text): open(f"{r}/{rel}", "w").write(text)
+def get(rel): return open(f"{r}/{rel}").read()
+g = json.loads(get("gemini-extension.json")); g["version"] = "0.0.1"; put("gemini-extension.json", json.dumps(g, indent=2) + "\n")
+m = json.loads(get(".claude-plugin/marketplace.json"))
+for p in m["plugins"]:
+    if p["name"] == "sous": p["version"] = "0.0.1"
+put(".claude-plugin/marketplace.json", json.dumps(m, indent=2, ensure_ascii=False) + "\n")
+put("docs/demo.txt", get("docs/demo.txt") + "stale\n")
+put("docs/demo.svg", get("docs/demo.svg") + "stale\n")
+assert "  exit 2\n" in get("README.md"); put("README.md", get("README.md").replace("  exit 2\n", "  exit 9\n", 1))
+put("tests/zz-new.test.sh", "#!/usr/bin/env bash\ntrue\n")
+BREAK
+expect "drift is named before the fix" 1 python3 "$DR/lib/sous_drift.py" "$DR"
+expect "--fix repairs every machine-fixable fact" 0 python3 "$DR/lib/sous_drift.py" "$DR" --fix
+expect "...and lists the new suite in ci.yml and CONTRIBUTING.md" 0 sh -c 'grep -q "^bash tests/zz-new.test.sh" "$1/CONTRIBUTING.md" && grep -q "/bin/bash tests/zz-new.test.sh" "$1/.github/workflows/ci.yml"' _ "$DR"
+cp -R "$DR" "$WORK/drift2"
+python3 "$DR/lib/sous_drift.py" "$DR" --fix >/dev/null
+expect "a second --fix changes nothing" 0 diff -r "$DR" "$WORK/drift2"
+python3 -c 'import re, sys; p = sys.argv[1] + "/CHANGELOG.md"; t = open(p).read(); open(p, "w").write(re.sub(r"^## (?!Unreleased)\S+", "## 0.0.0-wrong", t, count=1, flags=re.M))' "$DR"
+expect "a CHANGELOG mismatch is named and left for a person" 0 sh -c 'python3 "$1/lib/sous_drift.py" "$1" --fix | grep -q "write the entry by hand" && grep -q "^## 0.0.0-wrong" "$1/CHANGELOG.md"' _ "$DR"
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

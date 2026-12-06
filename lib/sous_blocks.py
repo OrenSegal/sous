@@ -5,6 +5,7 @@ from the environment here, so tests don't need a HOME."""
 import collections
 import glob
 import os
+import shlex
 import time
 
 # The same path the guard defaults to (hooks/sous-guard.sh); tests/ssot.test.sh holds them together.
@@ -18,6 +19,8 @@ How to act on this (the guard improves only through the corpus):
                   as `check 0` in tests/adversarial.test.sh, watch it fail, then
                   narrow the rule until it passes
   bypass seen     add it as `check 2` first (red), then widen the rule (green)
+  rows            `sous report --corpus` prints each blocked command as a quoted
+                  `check 2` row to start from (it writes nothing)
   rule never      a rule with zero hits for months is a candidate to delete;
   fires           fewer rules = faster guard, less to trust
 Then upstream the change to sous and rerun `sous install` everywhere it's vendored.
@@ -80,6 +83,35 @@ def count_allowed(log, days):
 def percent_blocked(blocked, allowed):
     """Share of commands the guard stopped; a block rate, not a false-positive rate."""
     return 100 * blocked / (blocked + allowed)
+
+
+def corpus(log, days):
+    """Candidate rows for tests/adversarial.test.sh, one per distinct logged command,
+    most blocked first. Each is `check 2`, which pins today's block; turn it into
+    `check 0` if it was a false positive, then narrow the rule. Proposals only:
+    nothing is written. The command was written by the agent the guard stopped, so
+    it is shell-quoted whole; a masked (***) or cut command can't reproduce the
+    block and is counted, not printed."""
+    if log == "off" or not os.path.isfile(log):
+        return []
+    cutoff = time.time() - days * 86400
+    seen = collections.Counter()
+    rule = {}
+    with open(log, errors="replace") as f:
+        for line in f:
+            cols = line.rstrip("\n").split("\t")
+            if len(cols) >= 4 and cols[0].isdigit() and int(cols[0]) >= cutoff and cols[3]:
+                seen[cols[3]] += 1
+                rule[cols[3]] = cols[4] if len(cols) > 4 and cols[4] else short_reason(cols[1])
+    out, masked = [], 0
+    for cmd, n in seen.most_common():
+        if "***" in cmd or "[redacted" in cmd or len(cmd) >= 200:
+            masked += n
+            continue
+        out.append(f"check 2 {shlex.quote(cmd)}  # {n}x, {rule[cmd]}")
+    if masked:
+        out.append(f"# {masked} more block(s) had masked or cut commands and can't be replayed")
+    return out
 
 
 def render_report(log, days):

@@ -14,9 +14,12 @@ Every behavior change starts as a test that fails:
 
 A test that passes before the fix doesn't prove the fix.
 
+A fact quoted in several files (versions, the demo capture, this list of suites, `sous --help`) is checked by `lib/sous_drift.py`. Run `python3 lib/sous_drift.py --fix` before you push; it fixes what a machine can and names the rest. On a pull request from this repo, the drift-fix workflow does the same and commits the fix to your branch.
+
 ## Run everything
 
 ```bash
+python3 lib/sous_drift.py         # under a second; --fix fixes what a machine can
 bash tests/sous-guard.test.sh
 bash tests/adversarial.test.sh
 bash tests/rules.test.sh          # every guard rule has a block and an allow fixture
