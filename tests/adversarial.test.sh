@@ -786,11 +786,11 @@ case "$m7" in
 esac
 
 # --- Fail closed: a check that errors out (non-zero, no BLOCKED message) blocks,
-# and no project allow line can lift it. Simulated by replacing _sous_match.
+# and no project allow line can lift it. Simulated by replacing _sous_match. SOUS_GUARD_LIB names the guard file when HOOK is a wrapper.
 proj="$SANDBOX_DIR/proj2"; mkdir -p "$proj/.claude/hooks"
 printf 'allow other .*\nallow internal-error .*\n' >"$proj/.claude/hooks/sous.rules"
 for body in 'return 1' 'echo "partial"; return 2' 'printf "%s" "$undefined_var"; return 1'; do
-  out=$(cd "$proj" && CLAUDE_PROJECT_DIR="$proj" SOUS_LOG=off "$BASH" -c '. "$1"; eval "_sous_match() { $2; }"; sous_guard "ls"' _ "$HOOK" "$body" 2>/dev/null); rc=$?
+  out=$(cd "$proj" && CLAUDE_PROJECT_DIR="$proj" SOUS_LOG=off "$BASH" -c '. "$1"; eval "_sous_match() { $2; }"; sous_guard "ls"' _ "${SOUS_GUARD_LIB:-$HOOK}" "$body" 2>/dev/null); rc=$?
   case "$rc:$out" in
     1:"BLOCKED (sous): the guard hit an internal error"*"[rule internal-error]"*) pass=$((pass + 1)) ;;
     *) fail=$((fail + 1)); printf 'FAIL errored check must block (%s): rc=%s %s\n' "$body" "$rc" "$out" >&2 ;;
