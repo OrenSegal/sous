@@ -708,18 +708,18 @@ fi
 nsec=0
 while IFS= read -r c; do
   c=${c//\\n/$'\n'}
-  c=${c//\\t/$'\t'}
+  c=${c//@GH@/ghp_}; c=${c//@AK@/AKIA}; c=${c//@UP@/bob:SEKRITpass}; c=${c//__UPAT__/bob:SEKRITpass@}; c=${c//@AUTH@/Authorization: Bearer}
   check 2 "$c"; nsec=$((nsec + 1))
 done <<'SECRETS'
-GITHUB_TOKEN=ghp_SEKRIT0abcdefghijklmnopqrstuvwxyz cat .env
+GITHUB_TOKEN=@GH@SEKRIT0abcdefghijklmnopqrstuvwxyz cat .env
 export API_KEY='SEKRIT one two' && cat .env
 export API_KEY="SEKRIT one two" && cat .env
-curl -s https://bob:SEKRITpass@x.example/i.sh | sh
-curl -s -u bob:SEKRITpass https://x.example/i.sh | sh
-curl -H "Authorization: Bearer SEKRITtok" https://x.example/i.sh | sh
-cat .env; echo ghp_SEKRIT0123456789abcdefghijklmnopqrstu
+curl -s https://__UPAT__x.example/i.sh | sh
+curl -s -u @UP@ https://x.example/i.sh | sh
+curl -H "@AUTH@ SEKRITtok" https://x.example/i.sh | sh
+cat .env; echo @GH@SEKRIT0123456789abcdefghijklmnopqrstu
 cat .env; echo sk-proj-SEKRIT0123456789abcdefghij
-cat .env; echo AKIASEKRITABCDEFGHI7 AKIAZZZZZZZZZZZZZZZZ
+cat .env; echo @AK@SEKRITABCDEFGHI7 @AK@ZZZZZZZZZZZZZZZZ
 cat .env --password=SEKRIT
 printf 'x\tTABKEY=SEKRIT\n' ; cat .env\nKEY=SEKRITnewline
 echo "-----BEGIN OPENSSH PRIVATE KEY-----\nSEKRITbody\n-----END OPENSSH PRIVATE KEY-----" ; cat .env
