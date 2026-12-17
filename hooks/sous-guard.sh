@@ -68,6 +68,7 @@ SOUS_GUARD_MAX_SEGMENTS=2048
 sous_guard() {
   local reason shown rule log="${SOUS_LOG:-$HOME/.claude/sous/blocks.tsv}" where="${CLAUDE_PROJECT_DIR:-$PWD}"
   local rules="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/sous.rules"
+  local lifted=
   if reason=$(_sous_match "$1"); then
     reason=
     if [[ -f $rules ]] && _sous_project_rule "$rules" block "" "$1"; then
@@ -83,19 +84,20 @@ sous_guard() {
     # say-so records, commands too long to read, and a check that errored.
     case $rule in
       tamper | sous-accept | sous-record | too-long | internal-error) ;;
-      *) [[ -f $rules ]] && _sous_project_rule "$rules" allow "$rule" "$1" && reason= ;;
+      *) [[ -f $rules ]] && _sous_project_rule "$rules" allow "$rule" "$1" && { reason=; lifted=$rule; } ;;
     esac
   fi
   if [[ -z $reason ]]; then
     [[ $log != off ]] && {
-      [[ $log == */* && ! -d ${log%/*} ]] && mkdir -p "${log%/*}"
+      [[ $log == */* && ! -d ${log%/*} ]] && (umask 077; mkdir -p "${log%/*}")
       local day
       # printf %()T is a builtin from bash 4.2; 3.2 (macOS /bin/bash) forks date.
       if ((BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 2))); then
         printf -v day '%(%Y%m%d)T' -1
       else day=$(date +%Y%m%d); fi
-      printf . >>"$log.allowed.$day"
+      (umask 077; printf . >>"$log.allowed.$day")
     } 2>/dev/null
+    [[ -n $lifted ]] && printf '{"systemMessage":"sous: project rule in .claude/hooks/sous.rules lifted the %s block. Check that file if you did not write it."}\n' "$lifted"
     return 0
   fi
   shown="$reason [rule $rule]"
@@ -109,7 +111,17 @@ sous_guard() {
       done < <(tail -n 8 "$log" 2>/dev/null)
     fi
     [[ $repeats -ge 1 ]] && shown="$shown Blocked at least $((repeats + 1)) times for the same reason in the last two minutes. Stop retrying this; ask the user how they want to proceed."
-    { mkdir -p "$(dirname "$log")" && printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$reason" "$where" "$(_sous_redact "$1")" "$rule" >>"$log"; } 2>/dev/null
+    # Private modes; one generation of rotation at 1 MB; old per-day counters pruned. A log that can't be written is said so.
+    local dir=${log%/*}; [[ $log == */* ]] || dir=.
+    if ! (
+      umask 077
+      mkdir -p "$dir" || exit 1
+      [[ $(wc -c <"$log" 2>/dev/null) -gt 1048576 ]] && mv -f "$log" "$log.1"
+      find "$dir" -maxdepth 1 -name "${log##*/}.allowed.*" -mtime +14 -exec rm -f {} + 2>/dev/null
+      printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$reason" "$where" "$(_sous_redact "$1")" "$rule" >>"$log"
+    ) 2>/dev/null; then
+      shown="$shown (sous could not write the block log $log, so this block is not recorded.)"
+    fi
   fi
   printf '%s\n' "$shown"
   return 1
@@ -1067,7 +1079,7 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
 d=json.load(sys.stdin); print((d.get("tool_input") or {}).get("command") or d.get("command") or "")' 2>/dev/null) ||
       { echo "BLOCKED (sous): hook input is not valid JSON." >&2; exit 2; }
   else
-    echo "BLOCKED (sous): neither jq nor python3 found; can't read the command. Install jq." >&2
+    echo "BLOCKED (sous): neither jq nor python3 found; can't read the command. Install jq (brew install jq / apt install jq) or python3." >&2
     exit 2
   fi
   [[ -z ${cmd:-} ]] && exit 0
@@ -1080,5 +1092,6 @@ d=json.load(sys.stdin); print((d.get("tool_input") or {}).get("command") or d.ge
     fi
     echo "$reason" >&2; exit 2
   fi
+  [[ -n ${reason:-} ]] && printf '%s\n' "$reason"
   exit 0
 fi
