@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { scrubPatch } from './register'
 
 const done = { answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as never
 
@@ -135,4 +136,15 @@ test('one file over the cap is cut at a hunk boundary, with a note', async ($, o
   const kept = fileDiff('a.ts', [first])
   expect(patch.startsWith(kept)).toBe(true)
   expect(patch.slice(kept.length)).toMatch(/^\n# sous handoff: .*cut.*a\.ts/)
+})
+
+// Built at run time so a secrets scanner finds no token in this file.
+test('scrubPatch drops a file whose added lines hold a credential, by content', () => {
+  const key = 'AK' + 'IA' + 'ABCDEFGHIJKLMNOP'
+  const bad = fileDiff('config.json', [`@@ -1 +1 @@\n-x\n+{"aws": "${key}"}\n`])
+  const ok = fileDiff('a.ts', [hunk(1, 5)])
+  const [out, dropped] = scrubPatch(ok + bad)
+  expect(out).toBe(ok)
+  expect(dropped).toEqual(['config.json'])
+  expect(scrubPatch(`-old ${key}\n+fine\n`)[0]).toBe(`-old ${key}\n+fine\n`)
 })

@@ -157,6 +157,17 @@ def resolve_store(cwd, create=True):
     store = guard_chain(base, chain, create, restrict_from=len(chain) - 1)
 
     if create:
+        if gitignored is False:
+            # Self-ignore: a `*` .gitignore inside the store keeps transcript extracts
+            # out of commits whether or not the user accepts a line in their own .gitignore.
+            try:
+                with open(os.path.join(base, ".context", "brigade", ".gitignore"), "x") as fh:
+                    fh.write("*\n")
+            except FileExistsError:
+                pass
+            except OSError as e:
+                raise Failure(EXIT_UNWRITABLE, "store-unwritable", f"cannot write to {store}: {e}")
+            gitignored = True
         try:
             fd, probe = tempfile.mkstemp(prefix=".probe-", dir=store)
             os.close(fd)
@@ -409,7 +420,7 @@ def cmd_backup(args):
     emit({"backup": dest, "existing": False})
 
 
-HISTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "session-history")
+HISTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts", "session-history")
 SESSIONS_FILE = "sessions.jsonl"
 # Keeps each extract-metadata.py call well under the OS argument-length limit.
 METADATA_CHUNK = 400
