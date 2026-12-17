@@ -10,11 +10,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same PR supersedes the running one; branch and tag runs finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Repo facts quoted in several files, in under a second, so drift shows before the
   # long suites finish. drift-fix.yml fixes it on pull requests from this repo.
   drift:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -26,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -42,7 +47,7 @@ jobs:
           done
       - name: ruff
         if: runner.os == 'Linux'
-        run: pipx run ruff==0.17.4 check bin/sous lib
+        run: pipx run ruff==0.17.6 check bin/sous lib
       - name: which bash runs the suites
         run: command -v bash && bash --version | head -1
       - name: guard table
@@ -75,7 +80,8 @@ jobs:
       - name: lib and single sources of truth on bash 3.2 (macOS system bash)
         if: runner.os == 'macOS'
         run: /bin/bash tests/lib.test.sh && /bin/bash tests/ssot.test.sh
-      - name: python syntax
+      - name: tests/cli-hardening.test.sh on bash 3.2 (macOS system bash)
+        if: runner.os == 'macOS'
         run: python3 -m py_compile bin/sous lib/*.py
       - name: validate plugin
         if: runner.os == 'Linux'
@@ -94,35 +100,35 @@ jobs:
       matrix:
         include:
           - plugin: cited
-            os: ubuntu-latest
+            os: ubuntu-24.04
             setup: python -m pip install -r requirements-dev.txt
             test: ruff check . && shellcheck bin/cited && python -m pytest tests -v
           - plugin: deuce
-            os: ubuntu-latest
+            os: ubuntu-24.04
             setup: python -m pip install -r requirements-dev.txt
             test: ruff check . && shellcheck bin/deuce evals/*/setup.sh && python -m pytest tests -v
           - plugin: scoped
-            os: ubuntu-latest
+            os: ubuntu-24.04
             setup: npm ci
             test: npm test
           - plugin: scoped
-            os: macos-latest
+            os: macos-15
             setup: npm ci
             test: npm test
           - plugin: blast-shield
-            os: ubuntu-latest
+            os: ubuntu-24.04
             setup: "true"
             test: node test/verify.mjs
           - plugin: blast-shield
-            os: macos-latest
+            os: macos-15
             setup: "true"
             test: node test/verify.mjs
           - plugin: architecture-lint
-            os: ubuntu-latest
+            os: ubuntu-24.04
             setup: "true"
             test: ./tests/run.sh && shellcheck architecture-lint.sh tests/run.sh
           - plugin: brigade
-            os: ubuntu-latest
+            os: ubuntu-24.04
             setup: "true"
             test: ./tests/run.sh && shellcheck tests/run.sh
     name: plugins/${{ matrix.plugin }} (${{ matrix.os }})
@@ -145,7 +151,7 @@ jobs:
         run: ${{ matrix.test }}
 
   marketplace:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

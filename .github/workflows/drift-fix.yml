@@ -2,7 +2,9 @@ name: drift-fix
 # On a pull request from this repo, fix the repo facts a machine can (python3 lib/sous_drift.py
 # --fix), commit the fix to the branch, and start ci.yml on it: a GITHUB_TOKEN push starts no
 # run of its own, a dispatch does. Fork PRs get no write token; ci.yml's drift job names the
-# problem there. A fix to .github/ can't be pushed with GITHUB_TOKEN, so that one fails instead.
+# problem there. The branch's own code (sous_drift.py, docs/demo.sh) runs only in the read-only
+# "diff" job; the "push" job holds the write token and only applies the patch it hands over.
+# A fix to .github/ can't be pushed with GITHUB_TOKEN, so that one fails instead.
 on:
   pull_request:
 
@@ -14,21 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  fix:
+  diff:
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: write
+    outputs:
+      patch: ${{ steps.fix.outputs.patch }} # base64 diff; no artifact action to pin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.head_ref }}
-      - name: fix, commit, run CI on the fix
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref }}
+          persist-credentials: false
+      - id: fix
         run: |
           if python3 lib/sous_drift.py; then exit 0; fi
           python3 lib/sous_drift.py --fix || { echo "::error::drift left that needs a person (above)"; exit 1; }
@@ -37,6 +36,29 @@ jobs:
             echo "::error::the fix changes .github/, which GITHUB_TOKEN can't push: run python3 lib/sous_drift.py --fix and commit"
             exit 1
           fi
+          p=$(git diff --binary | base64 -w0)
+          [ "${#p}" -lt 500000 ] || { echo "::error::drift patch too large to hand over"; exit 1; }
+          echo "patch=$p" >> "$GITHUB_OUTPUT"
+
+  push:
+    needs: diff
+    if: needs.diff.outputs.patch != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+      - name: apply, commit, run CI on the fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          PATCH: ${{ needs.diff.outputs.patch }}
+        run: |
+          printf '%s' "$PATCH" | base64 -d | git apply --exclude='.github/*'
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qam "Fix repo drift (python3 lib/sous_drift.py --fix)"
