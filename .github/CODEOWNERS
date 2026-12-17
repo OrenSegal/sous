@@ -1,0 +1,5 @@
+# Security-critical paths need the owner's review.
+/hooks/ @OrenSegal
+/templates/ @OrenSegal
+/lib/ @OrenSegal
+/.github/ @OrenSegal
