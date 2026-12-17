@@ -252,7 +252,8 @@ test("a planted symlink at the dedupe marker is not followed", async (t) => {
     firstWithin("k", 1000);
     assert.equal(fs.readFileSync(victim, "utf8"), "keep");
   } finally {
-    process.env.TMPDIR = prev;
+    if (prev === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = prev;
   }
 });
 
