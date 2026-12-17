@@ -188,7 +188,7 @@ esac
 rm -r "$proj"
 
 # Block log: private modes, one-generation rotation, and a visible note when it can't be written.
-mode() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 priv="$SANDBOX_DIR/priv"
 (cd "$SANDBOX_DIR" && jq -cn '{tool_input:{command:"rm -rf vendor"}}' | SOUS_LOG="$priv/blocks.tsv" "$BASH" "$HOOK" >/dev/null 2>&1)
 if [ "$(mode "$priv")" = 700 ] && [ "$(mode "$priv/blocks.tsv")" = 600 ]; then pass=$((pass + 1)); else
