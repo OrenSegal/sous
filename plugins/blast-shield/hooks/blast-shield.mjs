@@ -22,6 +22,8 @@
 // spelled literally, and helpers that take `$` are top-level functions.
 
 const PANE_ID = "blast-shield";
+// fsmonitor is a repo-config command git would run on status or diff.
+const GIT = ["git", "-c", "core.fsmonitor=false"];
 const POLL_SECONDS = "0.25";
 const HOLD_LIMIT_MS = 10 * 60 * 1000;
 const LIST_MAX = 10;
@@ -85,7 +87,9 @@ export function register(on, options = {}) {
 
   // MCP tools whose names look like payments. Every other tool passes straight through.
   on("tool.call", async ($, e, next) => {
-    if (FILE_TOOLS.has(e.tool) && touchesReceipts(String(e.file_path ?? e.notebook_path ?? ""))) {
+    // Built-in editors by path; any other write-looking MCP tool (filesystem servers) by its whole input.
+    if ((FILE_TOOLS.has(e.tool) && touchesReceipts(String(e.file_path ?? e.notebook_path ?? "")))
+      || (String(e.tool).startsWith("mcp__") && MCP_WRITE.test(String(e.tool)) && touchesReceipts(JSON.stringify(e)))) {
       return { deny: RECEIPTS_DENY };
     }
     const pattern = spendPatternOf(String(e.tool ?? ""));
@@ -240,12 +244,15 @@ function scoreboard($, decision, summary, isSpend) {
 // The receipts are the allowance's ledger, so the agent may read them but not change them.
 const FILE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 const RECEIPTS_DENY = "Blast Shield refused this: it would change the spend receipts in ~/.claude/blast-shield/, which the daily allowance is counted from. Reading them is fine. Do not retry it unless the user asks you to.";
-export const touchesReceipts = (path) => /(^|\/)\.claude\/blast-shield(\/|$)/.test(path);
+// Collapse //, /./ and dir/../ first, so a spelled-out path can't dodge the match.
+const tidy = (text) => String(text).replace(/[^/\s]+\/\.\.(?=\/|$)/g, "").replace(/\/+(\.\/+)*/g, "/");
+export const touchesReceipts = (path) => /(^|\/)\.claude\/blast-shield(\/|$)/.test(tidy(path));
 // shortcut: reads the command text, so a path built from variables gets past it; a permission deny rule is the hard block.
+const MCP_WRITE = /write|edit|move|delete|remove|create|rename|copy|save|append|patch/i;
 const WRITE_WORDS = />|\b(rm|mv|cp|tee|truncate|dd|ln|unlink|shred|chmod|chown|touch|rmdir|perl|ruby|node|python[\d.]*|vi|vim|nano|ed)\b|\bsed\b[^|;&]*\s-i/;
-export const writesReceipts = (command) => /\.claude\/blast-shield\b/.test(command) && WRITE_WORDS.test(command);
+export const writesReceipts = (command) => /\.claude\/blast-shield\b|\bblast-shield\/spend\b/.test(tidy(command)) && WRITE_WORDS.test(command);
 
-const DEFAULT_SPEND_PATTERNS = "charge,payment,pay,transfer,refund,invoice,checkout,payout";
+const DEFAULT_SPEND_PATTERNS = "charge,payment,pay,transfer,refund,invoice,checkout,payout,purchase,buy,order,withdraw,subscribe,transact,topup,money";
 // A first word that only reads, so `list_invoices` or `get_payment` is not a payment.
 const READ_VERBS = new Set(["list", "get", "retrieve", "search", "read", "fetch", "find", "describe", "count", "show", "view", "lookup"]);
 const STRIPE_WRITE_VERBS = new Set(["create", "pay", "confirm", "capture", "finalize", "send", "post"]);
@@ -428,8 +435,8 @@ export function checkSpend(call, receipts, day) {
 }
 
 // The receipts live outside the project, so they never land in git. One file per project folder.
-const RECEIPTS = `f="$HOME/.claude/blast-shield/spend/$1.jsonl"`;
-const READ_RECEIPTS = `${RECEIPTS}; [ -f "$f" ] || exit 0; cat -- "$f"`;
+const RECEIPTS = `umask 077; f="$HOME/.claude/blast-shield/spend/$1.jsonl"`;
+const READ_RECEIPTS = `${RECEIPTS}; g="$HOME/.claude/blast-shield/spend/$2.jsonl"; [ -f "$f" ] && cat -- "$f"; [ "$2" != "$1" ] && [ -f "$g" ] && cat -- "$g"; exit 0`;
 // A lock folder shared by every session in the project: mkdir either creates it or fails, atomically.
 // A lock older than a minute is from a session that died holding it, and is broken. Waits up to 10 s.
 const LOCK_RECEIPTS = `${RECEIPTS}; mkdir -p "$(dirname "$f")" || exit 1; i=0
@@ -454,13 +461,29 @@ async function spendContext($) {
   } catch {
     // older hosts: the receipt just has no session
   }
-  return { project: String(cwd).replace(/[^A-Za-z0-9]+/g, "-"), session };
+  return { project: projectKey(cwd), legacy: legacyKey(cwd), session };
 }
+
+/** The receipts file name for a folder: readable tail plus a hash of the whole path, so /a/b-c and /a/b/c differ. */
+export function projectKey(cwd) {
+  const text = String(cwd);
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    h1 = Math.imul(h1 ^ text.charCodeAt(i), 2654435761);
+    h2 = Math.imul(h2 ^ text.charCodeAt(i), 1597334677);
+  }
+  const hash = ((h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0"));
+  return `${legacyKey(text).slice(-60)}-${hash}`;
+}
+
+// Before 1.5 the key was this alone. Old receipts are still read, so an upgrade doesn't reset today's total.
+const legacyKey = (cwd) => String(cwd).replace(/[^A-Za-z0-9]+/g, "-");
 
 // shortcut: reads the whole receipts file on every payment; rotate it by hand if it grows to many MB.
 async function readReceipts($, ctx) {
   try {
-    const run = await $.process.run(["sh", "-c", READ_RECEIPTS, "blast-shield", ctx.project], { timeoutMs: 5000 });
+    const run = await $.process.run(["sh", "-c", READ_RECEIPTS, "blast-shield", ctx.project, ctx.legacy ?? ctx.project], { timeoutMs: 5000 });
     // A cut-off read could drop today's lines and under-count, so it holds like a failed one.
     return run.exitCode === 0 && !run.isStdoutTruncated ? parseReceipts(run.stdout) : null;
   } catch {
@@ -899,6 +922,10 @@ function classifySegment(segment, dir, pushed) {
         return payment;
       }
     }
+    const unsafe = classifyUnsafe(base, args, script, dir);
+    if (unsafe !== null) {
+      return unsafe;
+    }
     const egress = classifyEgress(cmd, args, dir);
     if (egress !== null) {
       return egress;
@@ -1095,6 +1122,60 @@ function uploadOf(base, args) {
   return null;
 }
 
+const NOT_UNDOABLE = (label, note) => ({ kind: "opaque", label, note });
+const INTERPRETERS = /^(?:node|nodejs|bun|deno|perl|ruby|php|python[\d.]*|pypy3?)$/;
+// A one-liner that deletes, truncates or moves files.
+const SCRIPT_DELETES = /\b(?:rmSync|rmdirSync|unlinkSync|unlink|rmtree|remove|removedirs|truncate|rename|rm\s+-)/;
+
+/** Destructive or outbound commands the other classifiers don't name: held without a measure. */
+function classifyUnsafe(base, args, script, dir) {
+  const plain = args.filter((a) => !a.startsWith("-"));
+  const flag = (re) => args.some((a) => re.test(a));
+  if (SHELLS.has(base) && script === undefined && args.every((a) => a.startsWith("-"))) {
+    return NOT_UNDOABLE(`${base} reading a script from input`, "It runs whatever is piped into it, which I can't read before it runs.");
+  }
+  if (base === "eval") {
+    return NOT_UNDOABLE("eval", "It runs text built at run time, so I can't tell what it does.");
+  }
+  if (INTERPRETERS.test(base)) {
+    const at = args.findIndex((a) => /^-[a-zA-Z]*[ecp]$|^--eval$|^--print$/.test(a));
+    const code = at >= 0 ? args[at + 1] ?? "" : "";
+    return SCRIPT_DELETES.test(code) ? NOT_UNDOABLE(`${base} one-liner that deletes files`, "It removes or changes files from inside a script, so I can't list them.") : null;
+  }
+  if (base === "rsync" && flag(/^--(?:delete\S*|remove-source-files)$/)) {
+    return NOT_UNDOABLE("rsync --delete", "It removes files on the receiving side (or the source) that I can't list before it runs.");
+  }
+  if (base === "aws" && plain[0] === "s3" && (["rm", "rb"].includes(plain[1]) || (plain[1] === "sync" && flag(/^--delete$/)))) {
+    return NOT_UNDOABLE(`aws s3 ${plain[1]}`, "Deletes objects in a bucket. Without versioning they can't come back.");
+  }
+  if ((base === "gsutil" && ["rm", "rb"].includes(plain[0])) || (base === "gcloud" && plain[0] === "storage" && ["rm"].includes(plain[1]))) {
+    return NOT_UNDOABLE(`${base} rm`, "Deletes objects in a bucket. Without versioning they can't come back.");
+  }
+  if (base === "gh" && plain[0] === "repo" && plain[1] === "delete") {
+    return NOT_UNDOABLE("gh repo delete", "Deletes the repository on GitHub, with its issues and pull requests.");
+  }
+  if (base === "ssh") {
+    // The first word that isn't an option (or an option's value) is the host; the rest is the remote command.
+    let at = 0;
+    while (at < args.length && args[at].startsWith("-")) {
+      at += /^-[bcDEeFIiJLlmOopQRSWw]$/.test(args[at]) ? 2 : 1;
+    }
+    const remote = args.slice(at + 1);
+    const inner = remote.length > 0 ? classify(remote.join(" ")) : null;
+    return inner === null ? null : NOT_UNDOABLE(`ssh running ${inner.label}`, "It runs on another machine, so I can't measure what it would change.");
+  }
+  if (base === "truncate" || base === "shred") {
+    return NOT_UNDOABLE(base, "Overwrites the file's contents. They are not recoverable.");
+  }
+  if ((["npm", "yarn", "pnpm", "cargo"].includes(base) && plain[0] === "publish") || (base === "twine" && plain[0] === "upload") || (base === "gem" && plain[0] === "push")) {
+    return NOT_UNDOABLE(`${base} ${plain[0]}`, "Publishes to a public registry. A published version can't be taken back and may carry secrets in its files.");
+  }
+  if (["nc", "ncat", "netcat", "socat", "telnet"].includes(base) && !flag(/^-[a-zA-Z]*[lz][a-zA-Z]*$/)) {
+    return NOT_UNDOABLE(`${base} to a remote host`, "Sends whatever is piped in to another machine.");
+  }
+  return null;
+}
+
 /** An upload of local data, a raw write to a disk device, or null. */
 function classifyEgress(cmd, args, dir) {
   const base = cmd.split("/").pop();
@@ -1212,14 +1293,15 @@ async function measureCore($, risk, cwd) {
     if (risk.kind === "rm") {
       return await measureRm($, risk, cwd);
     }
+    // Not measured: listing migrations or planning terraform runs the project's own code (manage.py, bin/rails, providers) before the user answers.
     if (risk.kind === "migrate") {
-      return await measureMigrations($, risk, cwd);
+      return { summary: `run ${risk.label}`, lines: [], note: "I didn't list the pending migrations: that would run your project's code before you answered." };
     }
     if (risk.kind === "kubectl-delete") {
       return await measureKubectl($, risk, cwd);
     }
     if (risk.kind === "terraform-destroy") {
-      return await measureTerraform($, risk, cwd);
+      return { summary: `${risk.label}: destroys what the state tracks`, lines: [], note: `I didn't run ${risk.bin} plan -destroy: it loads providers and can reach your cloud before you answered. Run it yourself to see the list.` };
     }
     if (risk.kind === "opaque" || risk.kind === "spend") {
       return { summary: risk.label, lines: [], note: risk.note };
@@ -1257,8 +1339,6 @@ const IMPACT_MAX = 5;
 const PROD = /\b(prod|production|prd|live)\b/i;
 const BUILD_DIRS = /(^|\/)(node_modules|dist|build|out|target|\.next|\.nuxt|__pycache__|\.cache|coverage|\.turbo|\.venv|venv)\/?$/;
 const SHARED_BRANCH = /^(main|master|develop|development|trunk|release.*|prod|production|staging)$/;
-const DATA_STORE = /(aws_db_|aws_rds|aws_dynamodb|aws_s3_bucket|aws_elasticache|aws_ebs|aws_efs|google_sql|google_storage_bucket|google_bigquery|google_spanner|azurerm_(sql|mssql|storage|cosmosdb|postgresql|mysql)|kubernetes_persistent|_database\b|_bucket\b|_volume\b|_disk\b)/i;
-const DESTRUCTIVE_NAME = /(drop|remove|delete|destroy|truncate|purge)/i;
 const BROAD_TARGET = /^(\/|~|\.|\.\.|\*|\/\*)$/;
 
 // What a path name says about what else breaks. First hit per rule.
@@ -1290,11 +1370,11 @@ async function consequences($, risk, cwd, report) {
   }
 
   if (risk.kind === "rm" && !risk.verb) {
-    const tracked = await run(["git", "ls-files", "--", ...risk.targets]);
+    const tracked = await run([...GIT, "ls-files", "--", ...risk.targets]);
     if (tracked.exitCode !== 0) {
       add("Not inside a git repo here, or outside it, so git can't restore these.");
     } else if (report.files > 0) {
-      const modified = await run(["git", "ls-files", "-m", "--", ...risk.targets]);
+      const modified = await run([...GIT, "ls-files", "-m", "--", ...risk.targets]);
       const count = (r) => r.stdout.split("\n").filter((l) => l !== "").length;
       const back = Math.max(0, count(tracked) - count(modified));
       const gone = Math.max(0, report.files - back);
@@ -1358,10 +1438,6 @@ async function consequences($, risk, cwd, report) {
   }
 
   if (risk.kind === "migrate") {
-    const bad = lines.filter((l) => DESTRUCTIVE_NAME.test(l));
-    if (bad.length > 0) {
-      add(`${bad.length} pending ${bad.length === 1 ? "migration has a" : "migrations have"} destructive-looking ${bad.length === 1 ? "name" : "names"} (drop, remove, delete): ${bad[0].trim().slice(0, 60)}. Read ${bad.length === 1 ? "it" : "them"} for data loss.`);
-    }
     add("Migrations run on the database your environment points to (settings, DATABASE_URL), which may not be your local one.");
   }
 
@@ -1380,18 +1456,6 @@ async function consequences($, risk, cwd, report) {
     }
     if (kinds.some((k) => /^(deployment|daemonset|service|ingress|statefulset)/.test(k))) {
       add("Running workloads or routes stop: traffic to them fails until they are recreated.");
-    }
-  }
-
-  if (risk.kind === "terraform-destroy") {
-    const ws = await run([risk.bin, "workspace", "show"], 8000);
-    if (ws.exitCode === 0 && ws.stdout.trim() !== "") {
-      const name = ws.stdout.trim();
-      add(`Workspace: ${name}${PROD.test(name) ? " (looks like production)" : ""}.`);
-    }
-    const stores = lines.filter((l) => DATA_STORE.test(l));
-    if (stores.length > 0) {
-      add(`Includes data stores (${stores.slice(0, 3).join(", ")}): destroying them deletes their data unless it is backed up.`);
     }
   }
 
@@ -1559,7 +1623,7 @@ async function measureGit($, risk, cwd) {
         paths.push(a);
       }
     }
-    const run = await $.process.run(["git", "clean", "-n", ...flags, "--", ...paths], { cwd, timeoutMs: 15000 });
+    const run = await $.process.run([...GIT, "clean", "-n", ...flags, "--", ...paths], { cwd, timeoutMs: 15000 });
     if (run.exitCode !== 0) {
       return { summary: "git clean (could not dry-run it)", lines: [], note: run.stderr.trim().slice(0, 200) };
     }
@@ -1573,14 +1637,14 @@ async function measureGit($, risk, cwd) {
   }
   // Git matches the paths itself: relative to cwd, with ./ prefixes and globs.
   const pathspec = risk.paths ?? [];
-  const status = await $.process.run(["git", "status", "--porcelain", "--", ...pathspec], { cwd, timeoutMs: 15000 });
+  const status = await $.process.run([...GIT, "status", "--porcelain", "--", ...pathspec], { cwd, timeoutMs: 15000 });
   if (status.exitCode !== 0) {
     return { summary: `${risk.label} (not a git repo here?)`, lines: [], note: status.stderr.trim().slice(0, 200) };
   }
   const rows = status.stdout.split("\n").filter((l) => l.length > 3 && !l.startsWith("??"));
   // reset --hard drops staged and unstaged changes; checkout -- paths drops unstaged ones.
   const lost = risk.kind === "git-reset" ? rows : rows.filter((l) => l[1] !== " ");
-  const stat = await $.process.run(["git", "diff", "--shortstat", ...(risk.kind === "git-reset" ? ["HEAD"] : ["--", ...pathspec])], { cwd, timeoutMs: 15000 });
+  const stat = await $.process.run([...GIT, "diff", "--shortstat", ...(risk.kind === "git-reset" ? ["HEAD"] : ["--", ...pathspec])], { cwd, timeoutMs: 15000 });
   return {
     summary: lost.length === 0 ? "discard nothing: no uncommitted changes" : `discard uncommitted changes in ${lost.length} ${lost.length === 1 ? "file" : "files"}`,
     lines: lost.slice(0, LIST_MAX).map((l) => `${porcelainWord(l)}  ${l.slice(3)}`),
@@ -1610,21 +1674,6 @@ async function measureKubectl($, risk, cwd) {
     lines: gone.slice(0, LIST_MAX),
     more: Math.max(0, gone.length - LIST_MAX),
     note: `From ${risk.bin} delete --dry-run=client, against your current context.`,
-  };
-}
-
-async function measureTerraform($, risk, cwd) {
-  const run = await runOrFail($, [risk.bin, "plan", "-destroy", "-no-color", "-input=false", "-lock=false"], cwd, 60000);
-  if (run.exitCode !== 0) {
-    return { summary: `${risk.label} (could not plan it)`, lines: [], note: `${risk.bin} plan -destroy failed: ${(run.stderr || run.stdout).trim().slice(-160)}` };
-  }
-  const gone = run.stdout.split("\n").filter((l) => /^\s*# .* will be destroyed/.test(l)).map((l) => l.replace(/^\s*# /, "").replace(/ will be destroyed.*$/, ""));
-  const plan = run.stdout.split("\n").find((l) => /^(?:Plan:|No changes)/.test(l));
-  return {
-    summary: gone.length === 0 ? "destroy nothing: the plan has no resources to destroy" : `destroy ${gone.length} ${gone.length === 1 ? "resource" : "resources"}`,
-    lines: gone.slice(0, LIST_MAX),
-    more: Math.max(0, gone.length - LIST_MAX),
-    note: `From ${risk.bin} plan -destroy.${plan ? ` ${plan}` : ""}`,
   };
 }
 
@@ -1660,7 +1709,7 @@ async function measureBranchDelete($, risk, cwd) {
   const names = risk.args.filter((a) => !a.startsWith("-"));
   const lines = [];
   for (const name of names.slice(0, LIST_MAX)) {
-    const log = await $.process.run(["git", "log", "--oneline", "--no-decorate", "-n", "1", name, "--not", "--remotes", "--"], { cwd, timeoutMs: 10000 });
+    const log = await $.process.run([...GIT, "log", "--oneline", "--no-decorate", "-n", "1", name, "--not", "--remotes", "--"], { cwd, timeoutMs: 10000 });
     lines.push(log.stdout.trim() !== "" ? `${name}: unpushed commits, tip ${log.stdout.trim()}` : `${name}: all commits exist on a remote branch`);
   }
   return { summary: `force-delete ${names.length} ${names.length === 1 ? "branch" : "branches"}`, lines, more: Math.max(0, names.length - LIST_MAX), note: "Unpushed commits are only reachable through the reflog after this." };
@@ -1671,12 +1720,12 @@ async function measurePushDelete($, risk, cwd) {
   const unknown = [];
   for (const name of risk.refs.slice(0, LIST_MAX)) {
     const ref = `${risk.remote}/${name}`;
-    const known = await $.process.run(["git", "rev-parse", "--verify", "--quiet", ref], { cwd, timeoutMs: 10000 });
+    const known = await $.process.run([...GIT, "rev-parse", "--verify", "--quiet", ref], { cwd, timeoutMs: 10000 });
     if (known.exitCode !== 0) {
       unknown.push(ref);
       continue;
     }
-    const log = await $.process.run(["git", "log", "--oneline", "--no-decorate", ref, "--not", "--branches", "--"], { cwd, timeoutMs: 15000 });
+    const log = await $.process.run([...GIT, "log", "--oneline", "--no-decorate", ref, "--not", "--branches", "--"], { cwd, timeoutMs: 15000 });
     lines.push(...log.stdout.split("\n").filter((l) => l !== "").map((l) => `${ref}: ${l}`));
   }
   return {
@@ -1688,7 +1737,7 @@ async function measurePushDelete($, risk, cwd) {
 }
 
 async function measureStash($, risk, cwd) {
-  const list = await $.process.run(["git", "stash", "list"], { cwd, timeoutMs: 10000 });
+  const list = await $.process.run([...GIT, "stash", "list"], { cwd, timeoutMs: 10000 });
   const all = list.stdout.split("\n").filter((l) => l !== "");
   const clear = risk.args[0] === "clear";
   const lines = clear ? all : all.slice(0, 1);
@@ -1708,59 +1757,33 @@ async function measurePush($, risk, cwd) {
   let [source, branch] = spec.includes(":") ? spec.split(":") : [spec, spec];
   branch = (branch ?? "").replace(/^refs\/heads\//, "");
   if (!branch) {
-    const head = await $.process.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], { cwd, timeoutMs: 10000 });
+    const head = await $.process.run([...GIT, "rev-parse", "--abbrev-ref", "HEAD"], { cwd, timeoutMs: 10000 });
     branch = head.stdout.trim();
     source = "HEAD";
   } else if (branch === "HEAD") {
     // `git push origin HEAD` pushes the current branch to its namesake.
-    const head = await $.process.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], { cwd, timeoutMs: 10000 });
+    const head = await $.process.run([...GIT, "rev-parse", "--abbrev-ref", "HEAD"], { cwd, timeoutMs: 10000 });
     branch = head.stdout.trim();
     source = "HEAD";
   }
   source = source || "HEAD";
   risk.branch = branch;
+  // A name starting with - would be read by git log as an option (--output=file writes a file).
+  if ([source, branch, remote].some((n) => n.replace(/^\++/, "").startsWith("-"))) {
+    return { summary: `force-push to ${remote}/${branch}`, lines: [], note: "A ref here looks like a git option, so I didn't run git to measure it." };
+  }
   const ref = `${remote}/${branch}`;
-  const known = await $.process.run(["git", "rev-parse", "--verify", "--quiet", ref], { cwd, timeoutMs: 10000 });
+  const known = await $.process.run([...GIT, "rev-parse", "--verify", "--quiet", ref], { cwd, timeoutMs: 10000 });
   if (known.exitCode !== 0) {
     return { summary: `force-push to ${ref}`, lines: [], note: `No local copy of ${ref}, so I can't tell which commits the push would drop. Run git fetch first.` };
   }
-  const log = await $.process.run(["git", "log", "--oneline", "--no-decorate", `${source}..${ref}`], { cwd, timeoutMs: 15000 });
+  const log = await $.process.run([...GIT, "log", "--oneline", "--no-decorate", `${source}..${ref}`, "--"], { cwd, timeoutMs: 15000 });
   const dropped = log.stdout.split("\n").filter((l) => l !== "");
   return {
     summary: dropped.length === 0 ? `force-push to ${ref}: drops no commits` : `force-push to ${ref}: drops ${dropped.length} ${dropped.length === 1 ? "commit" : "commits"}`,
     lines: dropped.slice(0, LIST_MAX),
     more: Math.max(0, dropped.length - LIST_MAX),
     note: `Commits on ${ref} that ${source} doesn't have, as of the last fetch.`,
-  };
-}
-
-const MIGRATION_LISTERS = {
-  django: { argv: ["python3", "manage.py", "showmigrations", "--plan"], pending: (l) => l.startsWith("[ ]"), strip: (l) => l.slice(4) },
-  alembic: { argv: ["alembic", "history", "-r", "current:head"], pending: (l) => l.includes("->"), strip: (l) => l },
-  rails: { argv: ["bin/rails", "db:migrate:status"], pending: (l) => /^\s*down\b/.test(l), strip: (l) => l.trim() },
-  prisma: { argv: ["npx", "--no-install", "prisma", "migrate", "status"], pending: (l) => /^\s{2}\S/.test(l), strip: (l) => l.trim() },
-};
-
-async function measureMigrations($, risk, cwd) {
-  const lister = MIGRATION_LISTERS[risk.tool];
-  if (lister === undefined) {
-    return { summary: "run migrations", lines: [], note: "I can't list the pending migrations for this tool, so the list is not shown." };
-  }
-  let run;
-  try {
-    run = await $.process.run(lister.argv, { cwd, timeoutMs: 20000 });
-  } catch (error) {
-    run = { exitCode: -1, stdout: "", stderr: String(error?.message ?? error) };
-  }
-  if (run.exitCode !== 0) {
-    return { summary: `run ${risk.label}`, lines: [], note: `Couldn't list pending migrations (${lister.argv.join(" ")} failed).` };
-  }
-  const pending = run.stdout.split("\n").filter(lister.pending).map(lister.strip);
-  return {
-    summary: pending.length === 0 ? `run ${risk.label}: nothing pending` : `apply ${pending.length} pending ${pending.length === 1 ? "migration" : "migrations"}`,
-    lines: pending.slice(0, LIST_MAX),
-    more: Math.max(0, pending.length - LIST_MAX),
-    note: `From ${lister.argv.join(" ")}.`,
   };
 }
 

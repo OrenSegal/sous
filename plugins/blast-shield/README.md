@@ -45,9 +45,9 @@ Payments get the same hold. See [Payments](#payments).
 | `git push origin :branch`, `git push --delete`, `-d` | The remote branches, and commits on them that no local branch has. |
 | `git branch -D` | Per branch, whether it has commits no remote branch has. |
 | `git stash drop`, `git stash clear` | The stash entries. |
-| `manage.py migrate`, `db:migrate`, `alembic upgrade`, `prisma migrate` | The pending migrations. Any other `migrate` gets a "can't list" note. |
+| `manage.py migrate`, `db:migrate`, `alembic upgrade`, `prisma migrate` | Held, but the pending migrations are not listed: listing them would run your project's code before you answer. |
 | `kubectl delete` (and `oc`) | The resources, from `--dry-run=client`. |
-| `terraform destroy`, `apply -destroy` (and `tofu`) | The resources to destroy, from `plan -destroy`. |
+| `terraform destroy`, `apply -destroy` (and `tofu`) | Held, but not planned: `plan -destroy` would load providers before you answer. |
 | `docker`/`podman` `system prune`, `volume rm/prune`, `image prune -a`, `compose down -v` | A note that it can't list what goes. |
 | `psql`, `mysql`, `sqlite3` and similar with `DROP`, `TRUNCATE`, or `DELETE FROM` without `WHERE` | A note that it can't count what is affected. |
 | `chmod`/`chown`/`chgrp -R` | The files it would touch, with count and size. |
@@ -62,7 +62,7 @@ Payments get the same hold. See [Payments](#payments).
 
 An MCP tool whose name looks like a payment is held for **Proceed** or **Cancel**, the same way as a risky command. So is a `stripe` CLI command that creates, pays, confirms, captures, finalizes, sends or posts a charge, payment, transfer, refund, invoice, checkout or payout.
 
-- **What counts.** A word in the tool's name, after `mcp__<server>__`, matches one of `charge`, `payment`, `pay`, `transfer`, `refund`, `invoice`, `checkout`, `payout`, or its plural. `mcp__stripe__create_charge` and `mcp__bank__send_transfer` are held. A name that starts with a read verb (`list`, `get`, `retrieve`, `search` and similar) is not, so `list_invoices` runs as normal. The list is the **Spend: tool name patterns** option.
+- **What counts.** A word in the tool's name, after `mcp__<server>__`, matches one of `charge`, `payment`, `pay`, `transfer`, `refund`, `invoice`, `checkout`, `payout`, `purchase`, `buy`, `order`, `withdraw`, `subscribe`, `transact`, `topup`, `money`, or its plural. `mcp__stripe__create_charge` and `mcp__bank__send_transfer` are held. A name that starts with a read verb (`list`, `get`, `retrieve`, `search` and similar) is not, so `list_invoices` runs as normal. The list is the **Spend: tool name patterns** option.
 - **Default.** Every payment is held.
 - **Daily allowance (off by default).** Set **Spend: daily allowance** (for example `20`, meaning 20.00 in **Spend: allowance currency**). A payment that fits in what is left today runs without a pane and is still logged. Anything else is held: over the allowance, another currency or none, no amount found, a payee outside the allowlist, or a receipts file that can't be read. Stripe CLI commands are always held, because amounts aren't read from shell commands.
 - **Reserve, then commit or release.** A payment the allowance lets through is written to the receipts as `allowed` before it runs, so a payment in flight already counts against the day. When the tool answers, a `commit` line follows. A `release` line returns the amount when the call never ran: another mod's hook denied it, or it was refused before the tool ran (a permission rule, the permission prompt, a headless session that can't ask). Blast Shield tells these apart by whether the host reported the tool as run. A tool error is committed, because the payment may have gone through. A payment you approve with Proceed is reserved the same way, as `approved`, and counts toward the day too. Checks and reservations run one at a time, within a session and across sessions in the same project (through a lock folder next to the receipts), so payments made at once can't both fit in the same room.
@@ -119,7 +119,6 @@ When a dry run fails (no cluster, no credentials, not a repo), the pane says so 
 - It reads command text. `$(...)`, aliases, `eval`, `sh -c "$VAR"`, scripts that call risky commands, other Python file deletes, Python piped or run from a file, and SQL piped to a client are not seen.
 - Only the first risky part of a command line is measured. Proceed runs the whole line.
 - Every recursive `chmod`/`chown` is held, however small.
-- `terraform plan -destroy` refreshes state and can call your cloud provider, up to 60 seconds, before the pane appears.
 - One hold at a time. In a narrow terminal the report uses the band above the prompt, which only one mod can draw.
 - Hot-reloading the mod during a hold loses that hold's pane until it times out.
 - A safety net, not a permission system. Use permission rules for a hard block.
