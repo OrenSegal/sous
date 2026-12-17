@@ -38,6 +38,8 @@ All network access goes through `skills/cited/scripts/safe_fetch.py`. The rules 
 - cited is not a sandbox. It runs as you, from your network, so every cited site sees your IP, and so does archive.org for URLs that fail (unless `--no-wayback`). `--annotate-out` and `--cache` write wherever you point them.
 - The `--cache` directory is trusted input. In `--offline` mode, whoever can write to it decides the results.
 - A server that shows cited different content than it shows people (cloaking) is not detected.
+- With `--proxy-from-env` the proxy resolves the host again, so DNS rebinding between cited's pre-check and the proxy's lookup is not covered. A failed pre-check refuses the URL. Archive lookups send only scheme, host and path.
+- A cache directory owned by another user or writable by others is ignored.
 - Memory use is bounded by roughly `--concurrency` x `--max-bytes`, plus extracted text.
 
 ## Out of scope

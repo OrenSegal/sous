@@ -266,7 +266,72 @@ def test_proxy_mode_does_not_ask_the_server_to_close(server, monkeypatch):
     for name in ("no_proxy", "NO_PROXY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("http_proxy", server.url())
-    result = safe_fetch.fetch_page("http://site.example/rfc", 5, safe_fetch.FetchPolicy(use_env_proxy=True))
+    with fake_dns({"site.example": "93.184.216.34"}):
+        result = safe_fetch.fetch_page("http://site.example/rfc", 5, safe_fetch.FetchPolicy(use_env_proxy=True))
     assert seen == ["keep-alive"]
     assert not result.error, result.error
     assert result.text.count("four domain names are reserved") == 200
+
+
+def test_proxy_mode_refuses_a_host_it_cannot_resolve(monkeypatch):
+    # The proxy would resolve it again later; a failed pre-check must not mean "allowed".
+    def boom(*a, **k):
+        raise socket.gaierror("no such host")
+    monkeypatch.setattr(socket, "getaddrinfo", boom)
+    result = safe_fetch.fetch_page("http://nowhere.example/", 2, safe_fetch.FetchPolicy(use_env_proxy=True))
+    assert result.blocked and "resolve" in result.error
+
+
+def test_connection_to_a_blocked_peer_is_refused_even_if_the_create_connection_hook_is_ignored(server, monkeypatch):
+    # Simulates a Python whose http.client no longer calls _create_connection.
+    import http.client
+
+    def direct_connect(self):
+        self.sock = socket.create_connection(("127.0.0.1", server.port), self.timeout)
+
+    monkeypatch.setattr(http.client.HTTPConnection, "connect", direct_connect)
+    server.add("/", body=PAGE)
+    with fake_dns({"rebind.test": "93.184.216.34"}):
+        result = safe_fetch.fetch_page(f"http://rebind.test:{server.port}/", 3)
+    assert result.blocked, result
+    assert server.hits["/"] == 0 or not result.text
+
+
+def test_wayback_lookup_sends_no_query_fragment_or_credentials(monkeypatch):
+    sent = []
+    fetcher = Fetcher(per_host_delay=0)
+    monkeypatch.setattr(fetcher, "_fetch_with_retries", lambda u: sent.append(u) or safe_fetch.FetchResult())
+    fetcher._wayback_lookup("https://user:pw@example.com/a/b?token=SECRET&x=1#frag")
+    assert sent and "SECRET" not in sent[0] and "pw" not in sent[0] and "frag" not in sent[0]
+    assert "example.com%2Fa%2Fb" in sent[0]
+
+
+def test_cache_is_private_and_untrusted_when_others_can_write_it(tmp_path):
+    from fetcher import DiskCache
+    cache = DiskCache(tmp_path / "c")
+    cache.put("page", "https://e.com/", {"text": "x"})
+    assert (tmp_path / "c").stat().st_mode & 0o077 == 0
+    assert all(p.stat().st_mode & 0o077 == 0 for p in (tmp_path / "c").iterdir())
+    assert cache.get("page", "https://e.com/") == {"text": "x"}
+    os.chmod(tmp_path / "c", 0o777)
+    assert cache.get("page", "https://e.com/") is None
+
+
+def test_retries_stop_at_the_total_deadline(monkeypatch):
+    import fetcher as fmod
+    calls, sleeps = [], []
+    monkeypatch.setattr(fmod, "fetch_page", lambda *a, **k: calls.append(1) or safe_fetch.FetchResult(status=503, transient=True))
+    f = Fetcher(retries=5, backoff=1, per_host_delay=0, total_timeout=0.5, sleep=sleeps.append)
+    assert f.page("https://e.com/x").transient
+    assert len(calls) == 1 and not sleeps
+
+
+def test_host_that_keeps_failing_is_skipped(monkeypatch):
+    import fetcher as fmod
+    calls = []
+    down = safe_fetch.FetchResult(error="connection failed", transient=True)
+    monkeypatch.setattr(fmod, "fetch_page", lambda *a, **k: calls.append(1) or down)
+    f = Fetcher(retries=0, per_host_delay=0)
+    for i in range(6):
+        f.page(f"https://down.example/{i}")
+    assert len(calls) == fmod.BREAKER_THRESHOLD
