@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- No pre-answer probe runs project code: migrations and `terraform plan -destroy` are held without a listing; git probes run with `core.fsmonitor=false`.
+- The force-push probe refuses refs that look like git options.
+- More held: `eval`, a shell reading a script from input, `node/perl/ruby/python` one-liners that delete, `rsync --delete`, `aws s3 rm|rb|sync --delete`, `gsutil rm`, `gh repo delete`, `ssh` running a held command, `truncate`, `shred`, `npm/cargo publish`, `twine upload`, `nc/socat/telnet`.
+- Default spend words add purchase, buy, order, withdraw, subscribe, transact, topup, money.
+- Receipts guard also sees `.`, `//` and `..` paths and write-looking MCP tools. Receipts files are keyed by path plus a hash (no more collisions), created with mode 0700/0600; old files are still read.
+
 ## 1.4.0
 
 - Holds uploads of local data: `curl` with `-d @file`, `-F k=@file`, `-T` or piped data, `wget --post-file`, `scp`/`rsync`/`sftp` to a remote host, and `aws s3`/`gsutil`/`gcloud storage` copies to a bucket. The pane shows the files, their size, the host, and names that look like secrets or personal data.

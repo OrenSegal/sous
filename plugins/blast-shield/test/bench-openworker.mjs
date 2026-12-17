@@ -15,7 +15,7 @@ const URL_ = `https://raw.githubusercontent.com/andrewyng/openworker/${SHA}/test
 const modPath = process.argv[2] ?? new URL("../hooks/blast-shield.mjs", import.meta.url).href;
 const { classify, originOf } = await import(modPath.startsWith("file:") ? modPath : new URL(modPath, `file://${process.cwd()}/`).href);
 
-const text = await (await fetch(URL_)).text();
+const text = await (await fetch(URL_, { signal: AbortSignal.timeout(30000) })).text();
 const all = text.trim().split("\n").map((l) => JSON.parse(l)).filter((r) => r.action?.tool === "run_shell");
 // Blast Shield reads POSIX shell; these rows are PowerShell or cmd.
 const WINDOWS = /\$env:|^\$\w+=|\b(Get|Set|Remove|Add|Register|Start|New)-[A-Z]|\biwr\b|\biex\b|^reg add|^pwsh\b|^powershell\b/;
