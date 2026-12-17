@@ -594,7 +594,8 @@ expect "...but passes offline (shape only)" 0 python3 "$SOUS" marketplace-check 
 mkt "$WORK/m-noref" "[$(src a v9 "$c1")]"
 expect "a missing ref fails" 1 python3 "$SOUS" marketplace-check "$WORK/m-noref"
 mkt "$WORK/m-net" '[{"name": "a", "source": {"source": "url", "url": "https://sous-check.invalid/x.git", "ref": "v1", "sha": "'"$c1"'"}}]'
-expect "an unreachable host exits 75, not 1" 75 python3 "$SOUS" marketplace-check "$WORK/m-net" --timeout=10
+# SOUS_TEST_OFFLINE=1 skips the one row that needs a resolver (a sandbox proxy answers 403, not "unreachable").
+[ "${SOUS_TEST_OFFLINE:-0}" = 1 ] || expect "an unreachable host exits 75, not 1" 75 python3 "$SOUS" marketplace-check "$WORK/m-net" --timeout=10
 mkt "$WORK/m-shape" '[{"name": "a", "source": {"source": "github", "repo": "nope", "ref": "v1", "sha": "abc"}}, {"name": "a", "source": "./x"}]'
 expect "bad repo, short sha, duplicate name, missing dir" 1 python3 "$SOUS" marketplace-check "$WORK/m-shape" --offline
 expect "each shape problem named" 0 sh -c 'out=$(python3 "$1" marketplace-check "$2" --offline); for w in "not owner/name" "appears 2 times" "has no .claude-plugin/plugin.json"; do echo "$out" | grep -q "$w" || exit 1; done' _ "$SOUS" "$WORK/m-shape"
