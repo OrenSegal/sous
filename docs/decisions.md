@@ -202,3 +202,13 @@ standalone repos removes the drift for them.
 **Evidence.** 5b6346e (OrenSegal/cited) and fc23966 (sous); the ports and the
 cited resync to a6718f6 in [PR #42](https://github.com/OrenSegal/sous/pull/42);
 the "Moved" banners in OrenSegal/scoped (#16) and OrenSegal/deuce (#9).
+
+## Project sous.rules allow lines stay honored, and are announced (2026-12-16)
+
+**Decision.** An `allow` line in a project's `sous.rules` still lifts a block, but the guard now emits a `systemMessage` naming the rule each time. The tamper, sous-accept, sous-record, too-long and internal-error rules cannot be lifted.
+
+**Why.** Refusing project allows would break legitimate per-project tuning. A cloned repo can ship a lift, so the lift must be visible, not silent.
+
+**Revisit when.** A user reports a clone that lifted a rule unnoticed, or `sous doctor` can show the lifts at session start (not done yet: it needs a `bin/sous` change).
+
+**Also decided in the 2026-12-16 audit.** The agent guard fails closed. The base template keeps `allowUnsandboxedCommands` true on purpose, so a command the sandbox blocks can retry outside it; `--strict` closes it for unattended runs. Install never overwrites a value the project already set, so either way is one line in `.claude/settings.json`. scoped's pretool hook stays fail-open by design (`SCOPED_FAIL_CLOSED=1` opts in).

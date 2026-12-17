@@ -177,5 +177,35 @@ SOUS_PUSH=ask check 0 'git push origin main'
 SOUS_PUSH=nope check 2 'git push --force origin main'
 check 2 'git push origin --delete old'
 
+# A sous.rules allow that lifts a block is shown to the user (systemMessage), since a cloned repo can ship one.
+proj="$SANDBOX_DIR/proj"; mkdir -p "$proj/.claude/hooks"
+printf 'allow rm-recursive .*\n' >"$proj/.claude/hooks/sous.rules"
+lift_out=$(cd "$SANDBOX_DIR" && jq -cn '{tool_input:{command:"rm -rf vendor"}}' | CLAUDE_PROJECT_DIR="$proj" "$BASH" "$HOOK" 2>/dev/null); lift_rc=$?
+case "$lift_rc $lift_out" in
+  "0 "*systemMessage*rm-recursive*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); printf 'FAIL lifted rule not announced: rc=%s out=%s\n' "$lift_rc" "$lift_out" >&2 ;;
+esac
+rm -r "$proj"
+
+# Block log: private modes, one-generation rotation, and a visible note when it can't be written.
+mode() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }
+priv="$SANDBOX_DIR/priv"
+(cd "$SANDBOX_DIR" && jq -cn '{tool_input:{command:"rm -rf vendor"}}' | SOUS_LOG="$priv/blocks.tsv" "$BASH" "$HOOK" >/dev/null 2>&1)
+if [ "$(mode "$priv")" = 700 ] && [ "$(mode "$priv/blocks.tsv")" = 600 ]; then pass=$((pass + 1)); else
+  fail=$((fail + 1)); printf 'FAIL block log modes: dir=%s file=%s\n' "$(mode "$priv")" "$(mode "$priv/blocks.tsv")" >&2
+fi
+perl -e 'print "x" x 1100000' >"$priv/blocks.tsv"
+(cd "$SANDBOX_DIR" && jq -cn '{tool_input:{command:"rm -rf vendor"}}' | SOUS_LOG="$priv/blocks.tsv" "$BASH" "$HOOK" >/dev/null 2>&1)
+if [ -f "$priv/blocks.tsv.1" ] && [ "$(wc -c <"$priv/blocks.tsv" | tr -d ' ')" -lt 10000 ]; then pass=$((pass + 1)); else
+  fail=$((fail + 1)); printf 'FAIL block log not rotated\n' >&2
+fi
+: >"$SANDBOX_DIR/afile"
+nolog=$(cd "$SANDBOX_DIR" && jq -cn '{tool_input:{command:"rm -rf vendor"}}' | SOUS_LOG="$SANDBOX_DIR/afile/blocks.tsv" "$BASH" "$HOOK" 2>&1 >/dev/null); nolog_rc=$?
+case "$nolog_rc $nolog" in
+  "2 "*"block log"*) pass=$((pass + 1)) ;;
+  *) fail=$((fail + 1)); printf 'FAIL unwritable block log not reported: rc=%s %s\n' "$nolog_rc" "$nolog" >&2 ;;
+esac
+rm -rf "$priv" "$SANDBOX_DIR/afile"
+
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

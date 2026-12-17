@@ -18,7 +18,8 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/sous-agent-guard.sh",
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }
@@ -28,7 +29,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/sous check --hook \"${CLAUDE_PROJECT_DIR:-.}\""
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/sous check --hook \"${CLAUDE_PROJECT_DIR:-.}\"",
+            "timeout": 10
           }
         ]
       }
