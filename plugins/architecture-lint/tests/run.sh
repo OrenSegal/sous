@@ -156,6 +156,18 @@ check "one-line baseline assigns each number to its own key" 0 \
   env ARCH_LINT_MODULES_ROOT="${TEST_DIR}/fixtures/boundary-ratchet-regression/src" ARCH_LINT_BASELINE_FILE="$BASELINE_K" "$SCRIPT"
 rm -f "$BASELINE_K"
 
+# --- A baseline override is announced, so CI logs show the ratchet was not the repo's ---
+BASELINE_O="$(mktemp -t arch-lint-baseline-override).json"
+printf '{"no_singletons": 0, "boundaries": 0}\n' > "$BASELINE_O"
+out_o="$(env ARCH_LINT_MODULES_ROOT="${TEST_DIR}/fixtures/clean/src" ARCH_LINT_BASELINE_FILE="$BASELINE_O" "$SCRIPT" 2>&1)"
+if echo "$out_o" | grep -q "baseline overridden by ARCH_LINT_BASELINE_FILE"; then
+  echo "PASS  baseline override is announced"
+else
+  echo "FAIL  baseline override is announced"
+  FAILURES=$((FAILURES + 1))
+fi
+rm -f "$BASELINE_O"
+
 # --- An unreadable baseline or a grep error is a failure, never "clean" -----
 BASELINE_L="$(mktemp -t arch-lint-baseline-garbage).json"
 for bad in 'not json at all' '{"no_singletons": "x", "boundaries": 0}' '{"no_singletons": 0, "boundaries": "x"}' \

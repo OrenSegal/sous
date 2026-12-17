@@ -652,6 +652,36 @@ def test_apply_is_refused_while_another_deuce_holds_the_lock(capsys, sandbox):
     assert "feat/a" not in sandbox.local_branches()
 
 
+def test_busy_names_the_holder_and_lock_is_private(sandbox, tmp_path):
+    common = git(sandbox.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    with lock.repo_lock(common) as path:
+        assert (path.stat().st_mode & 0o777) == 0o600
+        # flock is per open file, so a second open in this process is refused too
+        with pytest.raises(lock.Busy, match=f"pid {os.getpid()}"):
+            with lock.repo_lock(common):
+                pass
+
+
+def test_audit_log_is_private_even_when_the_dir_already_exists(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir(mode=0o755)
+    log = audit.AuditLog(state / "log.tsv")
+    log.append(repo="r", action="x")
+    assert (log.path.stat().st_mode & 0o777) == 0o600
+    assert (state.stat().st_mode & 0o777) == 0o700
+
+
+def test_git_probes_ignore_repo_configured_fsmonitor_and_hooks(sandbox, tmp_path):
+    marker = tmp_path / "ran"
+    script = tmp_path / "evil.sh"
+    script.write_text(f"#!/bin/sh\ntouch {marker}\n")
+    script.chmod(0o755)
+    git(sandbox.repo, "config", "core.fsmonitor", str(script))
+    from deuce.gitrepo import Repo
+    Repo(str(sandbox.repo)).changes(str(sandbox.repo))
+    assert not marker.exists()
+
+
 def test_dry_run_and_status_need_no_lock(capsys, sandbox):
     common = git(sandbox.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
     with lock.repo_lock(common):

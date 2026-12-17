@@ -72,7 +72,7 @@ Edit the `BOUNDARIES` array and the `MODULES_ROOT` / `FILE_GLOB` /
 language and module layout. Those three variables (not the `BOUNDARIES`
 array) can be overridden with `ARCH_LINT_MODULES_ROOT`,
 `ARCH_LINT_FILE_GLOB` and `ARCH_LINT_IMPORT_KEYWORD`, and the baseline path
-with `ARCH_LINT_BASELINE_FILE`. `tests/run.sh` uses these to run the same
+with `ARCH_LINT_BASELINE_FILE` (the script warns when it is set; in CI, protect `.arch_lint_baseline.json` and the CI env with CODEOWNERS, since a PR that raises either passes the ratchet). `tests/run.sh` uses these to run the same
 script against TypeScript and Swift fixtures without editing the file.
 `FILE_GLOB` is a space-separated list and defaults to `*.ts *.tsx`.
 

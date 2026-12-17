@@ -35,11 +35,14 @@ class AuditLog:
             raise ValueError(f"unknown audit fields: {sorted(unknown)}")
         row.setdefault("time", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        new = not self.path.exists() or self.path.stat().st_size == 0
-        with self.path.open("a", encoding="utf-8") as handle:
-            if new:
+        self.path.parent.chmod(0o700)
+        fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as handle:
+            if handle.tell() == 0:
                 handle.write("\t".join(FIELDS) + "\n")
-            handle.write("\t".join(_clean(row.get(f, "")) for f in FIELDS) + "\n")
+            line = "\t".join(_clean(row.get(f, "")) for f in FIELDS) + "\n"
+            handle.write(line)
 
     def rows(self) -> list[dict[str, str]]:
         if not self.path.exists():

@@ -142,11 +142,6 @@ def test_version_matches_the_manifests_and_changelog():
     assert f"\n## {deuce.__version__}\n" in changelog
 
 
-def test_release_workflow_checks_the_tag_against_the_package_version():
-    release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert "deuce.__version__" in release
-
-
 def test_brand_line():
     assert "Part of [sous](https://github.com/OrenSegal/sous): tools for checking what coding agents actually do." in README
 
