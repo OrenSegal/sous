@@ -41,6 +41,8 @@ NC='\033[0m'
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 BASELINE_FILE="${ARCH_LINT_BASELINE_FILE:-${REPO_ROOT}/.arch_lint_baseline.json}"
+# The baseline is the control: say loudly when it comes from somewhere other than the repo default.
+[ -z "${ARCH_LINT_BASELINE_FILE:-}" ] || echo "WARNING: baseline overridden by ARCH_LINT_BASELINE_FILE=${ARCH_LINT_BASELINE_FILE}" >&2
 
 # ---------------------------------------------------------------------------
 # Config — edit for your codebase's module graph.

@@ -145,6 +145,8 @@ def _worktree(block: dict[str, str], *, is_main: bool) -> Worktree:
 
 def _run(args: list[str], cwd: str) -> Result:
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env,
+    # Worktrees are agent-controlled: a repo-local core.fsmonitor or hooksPath must not run code.
+    safe = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+    proc = subprocess.run(["git", *safe, *args], cwd=cwd, capture_output=True, text=True, env=env,
                           stdin=subprocess.DEVNULL)
     return Result(proc.returncode, proc.stdout, proc.stderr)
