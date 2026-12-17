@@ -15,8 +15,10 @@ import json
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
+import tempfile
 
 DEMO_LEAD = "Real output from `bash docs/demo.sh`"
 CI = ".github/workflows/ci.yml"
@@ -30,8 +32,17 @@ def _read(r, rel):
 
 
 def _write(r, rel, text):
-    with open(os.path.join(r, rel), "w") as f:
-        f.write(text)
+    """Write via a temp file and rename: a kill mid-write never leaves half a file."""
+    path = os.path.join(r, rel)
+    fd, tmp = tempfile.mkstemp(prefix=".sous-", suffix=".tmp", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        os.path.exists(tmp) and os.unlink(tmp)
+        raise
 
 
 def _run(r, argv):

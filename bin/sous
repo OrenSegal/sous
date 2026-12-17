@@ -71,6 +71,7 @@ Exit codes: 0 ok, 1 a check failed, 64 usage error, 75 marketplace-check could
 not reach the network (nothing was disproved).
 """
 import collections
+import contextlib
 import copy
 import filecmp
 import glob
@@ -122,6 +123,10 @@ REQUIRED_IOS_EXCLUDED = ["xcodebuild *", "xcrun *"]
 # path), and the sandbox covers a path built at runtime.
 REQUIRED_TAMPER_DENY = ["Edit(.claude/settings.json)", "Edit(.claude/settings.local.json)",
                         "Edit(.claude/hooks/**)", "Edit(.mcp.json)"]
+
+
+# A file that is not there reads as empty; one that is there but unreadable must say so.
+ABSENT = (FileNotFoundError, NotADirectoryError, IsADirectoryError)
 
 
 class SettingsError(Exception):
@@ -243,16 +248,18 @@ def table_name(test):
     return os.path.basename(test).replace(".test.sh", "")
 
 
-def write_json_atomic(path, data):
+def write_text_atomic(path, text, mode=None):
     """Write via a temp file and rename, so a crash never leaves half a file.
-    A symlinked settings file (dotfiles) is written through, not replaced."""
+    A symlinked settings file (dotfiles) is written through, not replaced.
+    mode: the file's permissions; default keeps the existing file's, else the umask's."""
     path = os.path.realpath(path)
     fd, tmp = tempfile.mkstemp(prefix=".sous-", suffix=".tmp", dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, "w") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
-        if os.path.exists(path):
+            f.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        elif os.path.exists(path):
             shutil.copymode(path, tmp)
         else:
             mask = os.umask(0)
@@ -265,6 +272,35 @@ def write_json_atomic(path, data):
         except OSError:
             pass
         raise
+
+
+def write_json_atomic(path, data):
+    write_text_atomic(path, json.dumps(data, indent=2) + "\n")
+
+
+@contextlib.contextmanager
+def project_lock(root, wanted=True):
+    """Hold an exclusive lock on the project dir, so two installs can't each read the
+    settings and one drop the other's rules. Gives up after SOUS_LOCK_WAIT seconds (10)."""
+    if not wanted:
+        yield
+        return
+    import fcntl
+    fd = os.open(root, os.O_RDONLY)
+    try:
+        deadline = time.time() + float(os.environ.get("SOUS_LOCK_WAIT") or 10)
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.time() >= deadline:
+                    msg = f"another sous install or uninstall is running in {root}; rerun when it ends"
+                    raise SettingsError(msg) from None
+                time.sleep(0.1)
+        yield
+    finally:
+        os.close(fd)
 
 
 def merge(dst, src, notes, path=(), force=False, ops=None, quiet=False):
@@ -391,7 +427,7 @@ def guards_in(settings, root, plugin_root=None):
             with open(p, errors="replace") as f:
                 if GUARD_MARKER in f.read() and p not in out:
                     out.append(p)
-        except OSError:
+        except ABSENT:
             pass
     return out
 
@@ -409,7 +445,7 @@ def project_rules(path):
                 parts = line.strip().split(None, 2)
                 if parts and not parts[0].startswith("#") and len(parts) == 3:
                     out.append(tuple(parts))
-    except OSError:
+    except ABSENT:
         pass
     return out
 
@@ -420,7 +456,7 @@ def project_rule_problems(path, bash=None):
     try:
         with open(path, errors="replace") as f:
             lines = f.read().splitlines()
-    except OSError:
+    except ABSENT:
         return out
     for n, line in enumerate(lines, 1):
         parts = line.strip().split(None, 2)
@@ -1248,6 +1284,9 @@ def marketplace_shape(repo):
                 if not isinstance(url, str) or not url:
                     problems.append(f"{name}: url source has no url")
                     continue
+                if not URL_OK.match(url):
+                    problems.append(f"{name}: url {url!r} is not https://, ssh://, file:// or user@host:path")
+                    continue
             else:
                 problems.append(f"{name}: source type {kind!r} is not github or url")
                 continue
@@ -1267,11 +1306,15 @@ def marketplace_shape(repo):
     return problems, remotes
 
 
+# Transports git ls-remote may be pointed at: no plain-text http/git, no ext::, no leading - (an option).
+URL_OK = re.compile(r"(https|ssh|file)://\S+|[\w.-]+@[\w.-]+:[\w./~-]+")
+
+
 def resolve_ref(url, ref, timeout):
     """(sha or None, error or None, network_failure)."""
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="true", SSH_ASKPASS="true")
     try:
-        res = subprocess.run(["git", "ls-remote", url, f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}",
+        res = subprocess.run(["git", "ls-remote", "--", url, f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}",
                               f"refs/heads/{ref}"], env=env, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, f"no answer in {timeout}s", True
@@ -1739,9 +1782,13 @@ def doctor(root, ios, strict, mode, profiles=()):
             env = dict(os.environ, SOUS_GUARD_HOOK=guard)
             passed = []
             for test in HOOK_TESTS:
-                res = subprocess.run([bash, test], env=env, capture_output=True, text=True)
-                tail = (res.stdout.strip().splitlines() or ["no output"])[-1]
                 name = table_name(test)
+                try:
+                    res = subprocess.run([bash, test], env=env, capture_output=True, text=True, timeout=600)
+                except subprocess.TimeoutExpired:
+                    r.bad(f"{name} on {guard}: no answer in 600s")
+                    continue
+                tail = (res.stdout.strip().splitlines() or ["no output"])[-1]
                 if res.returncode == 0:
                     r.ok(f"{name}: {tail}")
                     passed.append(f"{name}: {tail}")
@@ -1749,11 +1796,10 @@ def doctor(root, ios, strict, mode, profiles=()):
                     r.bad(f"{name} on {guard}: {tail}")
             if len(passed) == len(HOOK_TESTS) and use_cache:
                 try:
-                    os.makedirs(os.path.dirname(cache), exist_ok=True)
-                    with open(cache, "w") as f:
-                        f.write("\n".join(passed) + "\n")
+                    os.makedirs(os.path.dirname(cache), mode=0o700, exist_ok=True)
+                    write_text_atomic(cache, "\n".join(passed) + "\n", 0o600)
                 except OSError:
-                    pass
+                    pass  # a cache that can't be written only costs the next run a rerun
         ms = guard_latency_ms(guard, bash)
         r.ok(f"guard answers in {ms}ms (budget {GUARD_MS_BUDGET}ms)") if ms <= GUARD_MS_BUDGET \
             else r.bad(f"guard takes {ms}ms per Bash call, over {GUARD_MS_BUDGET}ms (SOUS_GUARD_MS)")
@@ -1970,6 +2016,9 @@ def read_table_cache(path):
     """Cached table results, or None unless every line is a clean pass for a
     known table: a hand-written or truncated cache file never reads as green."""
     try:
+        st = os.stat(path)
+        if st.st_uid != os.getuid() or st.st_mode & 0o022:  # someone else could have written it
+            return None
         with open(path) as f:
             lines = f.read().splitlines()
     except (OSError, UnicodeDecodeError):
@@ -2391,7 +2440,9 @@ def receipts(path):
                 entry = json.loads(line)
             except ValueError:
                 continue
-            msg = entry.get("message") if isinstance(entry, dict) else None
+            if not isinstance(entry, dict):
+                continue
+            msg = entry.get("message")
             if entry.get("isSidechain") or not isinstance(msg, dict) or not isinstance(msg.get("content"), list):
                 continue  # a subagent's run is not this session's receipt
             texts = []
@@ -2453,8 +2504,7 @@ def gate(cwd, base, as_json, test_log, transcript, ack):
     root = os.path.realpath(root)
     if ack:
         path = os.path.join(git(root, "rev-parse", "--absolute-git-dir"), GATE_ACK)
-        with open(path, "w") as f:
-            f.write(f"{int(time.time())}\n")
+        write_text_atomic(path, f"{int(time.time())}\n")
         print(f"sous gate: guard blocks up to now marked reviewed for {root} ({path})")
         return 0
     ref = resolve_base(root, base)
@@ -2597,10 +2647,12 @@ def main(argv):
     if cmd in ("install", "upgrade"):
         if opts.get("--vendor") and opts.get("--unvendor"):
             return usage("--vendor and --unvendor are opposites; pass one")
-        return install(root, ios, strict, bool(opts.get("--dry-run")), cmd, bool(opts.get("--vendor")),
-                       bool(opts.get("--unvendor")), extra)
+        with project_lock(root, not opts.get("--dry-run")):
+            return install(root, ios, strict, bool(opts.get("--dry-run")), cmd, bool(opts.get("--vendor")),
+                           bool(opts.get("--unvendor")), extra)
     if cmd == "uninstall":
-        return uninstall(root, bool(opts.get("--dry-run")))
+        with project_lock(root, not opts.get("--dry-run")):
+            return uninstall(root, bool(opts.get("--dry-run")))
     if cmd in ("doctor", "status"):
         return doctor(root, ios, strict, cmd, extra)
     if cmd == "check":
@@ -2644,4 +2696,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (SettingsError, OSError) as e:  # a file we can't read or write: say which, no traceback
+        print(f"sous: {e}", file=sys.stderr)
+        sys.exit(1)

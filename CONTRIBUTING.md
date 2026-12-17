@@ -31,6 +31,7 @@ bash tests/ssot.test.sh           # guard and Python agree: versions, log path, 
 bash tests/gate.test.sh           # throwaway repos and worktrees; temp HOME
 bash tests/fleet.test.sh
 bash tests/agent-guard.test.sh    # Agent model deny list
+bash tests/cli-hardening.test.sh
 shellcheck -S warning hooks/*.sh bin/tests-ran bin/tests-weakened docs/demo.sh tests/*.sh
 ruff check bin/sous lib           # settings in ruff.toml
 claude plugin validate . --strict
@@ -49,6 +50,20 @@ The plugins under `plugins/` keep their own suites and their own CONTRIBUTING.md
 On macOS, also run the table suites under `/bin/bash` (3.2). The guard
 must work there, so avoid bash 4+ features such as `${var,,}`, `mapfile` and
 associative arrays. CI runs bash 5 on Linux and 3.2 on macOS.
+
+## Running in a sandbox
+
+Every knob that lets the suites run where ports, the network or the uv cache are blocked:
+
+| Variable | Effect |
+|----------|--------|
+| `SOUS_TEST_OFFLINE=1` | `tests/install.test.sh` skips the unreachable-host row (needs a real resolver) |
+| `SCOPED_OFFLINE=1` | `plugins/scoped` skips the npm-registry launcher test |
+| `SOUS_LOCK_WAIT=<s>` | how long install/uninstall wait for the project lock (default 10) |
+| `SOUS_AGENT_DENY_MODELS=""` | turns the Agent model guard off |
+| `SCOPED_MAX_SKIPS=<n>` | fails the scoped run above n skipped tests (set it in CI) |
+
+cited and deuce tests start local servers and need `sandbox.network.allowLocalBinding: true`; pytest needs a writable `UV_CACHE_DIR`/`TMPDIR`. A command the sandbox blocks retries outside it unless you install with `--strict`.
 
 ## Rules
 
