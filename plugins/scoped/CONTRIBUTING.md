@@ -11,7 +11,7 @@ The minimum Node version is `engines.node` in `package.json`.
 
 ## Tests
 
-Write a failing test before changing behavior. Tests run `ClaimStore` against a temp SQLite file, and the hooks, MCP server, launcher, CLI and setup script as subprocesses with `HOME`, `SCOPED_HOME` and `CLAUDE_CONFIG_DIR` pointed at temp directories; new tests must not touch your own `~/.claude` or `~/.scoped`. Don't mock SQLite or the filesystem: the project is cross-process locking, and only the real thing tests that. `SCOPED_NETWORK_TESTS=1` also runs the one test that installs from the npm registry.
+Write a failing test before changing behavior. Tests run `ClaimStore` against a temp SQLite file, and the hooks, MCP server, launcher, CLI and setup script as subprocesses with `HOME`, `SCOPED_HOME` and `CLAUDE_CONFIG_DIR` pointed at temp directories; new tests must not touch your own `~/.claude` or `~/.scoped`. Don't mock SQLite or the filesystem: the project is cross-process locking, and only the real thing tests that. One test installs from the npm registry and runs by default; `SCOPED_OFFLINE=1` skips it. `npm test` prints the skipped-test count, and `SCOPED_MAX_SKIPS=<n>` fails the run above it (CI should set this so environment-dependent hardening tests can't silently stop running).
 
 ## Rules the code depends on
 

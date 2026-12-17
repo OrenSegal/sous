@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { notify } from "../src/linear.mjs";
+import { drain, notify } from "../src/linear.mjs";
 
 function withEnv(key, value, fn) {
   const prev = process.env[key];
@@ -98,7 +98,7 @@ test("notify() swallows a non-ok HTTP response without throwing", async () => {
       async () => ({ ok: false, status: 500, json: async () => ({}) }),
       async () => {
         assert.doesNotThrow(() => notify("ENG-123", "claim", ["/repo/a.js"], "session-a"));
-        await flush();
+        await drain(5000); // a 500 is retried once; let that finish inside this test
       }
     );
   });
@@ -172,4 +172,33 @@ test("notify() does not contact Linear for ids that are not Linear issues", asyn
   assert.equal(calls.length, 0);
   const uuid = await capture(() => notify("2a1b3c4d-1111-2222-3333-444455556666", "claim", ["/repo/a.js"], "session-a", "/repo"));
   assert.equal(uuid.length, 1);
+});
+
+test("notify() honours SCOPED_LINEAR_ISSUES", async () => {
+  await withEnv("LINEAR_API_KEY", "k", () =>
+    withEnv("SCOPED_LINEAR_ISSUES", "ENG-1, eng-2", async () => {
+      const seen = [];
+      await withFetch(async (_u, init) => (seen.push(JSON.parse(init.body).variables.issueId), { ok: true, json: async () => ({ data: {} }) }), async () => {
+        notify("ENG-1", "claim", ["/a"], "s");
+        notify("ENG-2", "claim", ["/a"], "s");
+        notify("ENG-9", "claim", ["/a"], "s");
+        await flush();
+      });
+      assert.deepEqual(seen, ["ENG-1", "ENG-2"]);
+    })
+  );
+});
+
+test("notify() retries once on a 429 and drain() waits for it", async () => {
+  await withEnv("LINEAR_API_KEY", "k", async () => {
+    let calls = 0;
+    await withFetch(
+      async () => (++calls === 1 ? { ok: false, status: 429, headers: { get: () => "0" } } : { ok: true, json: async () => ({ data: {} }) }),
+      async () => {
+        notify("ENG-1", "claim", ["/a"], "s");
+        await drain(5000);
+      }
+    );
+    assert.equal(calls, 2);
+  });
 });

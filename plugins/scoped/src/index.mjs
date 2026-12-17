@@ -22,7 +22,7 @@ if (problem) {
 const depsUrl = process.env.SCOPED_DEPS_DIR ? pathToFileURL(path.join(process.env.SCOPED_DEPS_DIR, "deps.mjs")).href : "./deps.mjs";
 const { McpServer, StdioServerTransport, z } = await import(depsUrl);
 const { ClaimStore } = await import("./store.mjs");
-const { notify } = await import("./linear.mjs");
+const { notify, drain } = await import("./linear.mjs");
 
 let store = null;
 function openStore() {
@@ -90,10 +90,10 @@ server.tool(
   {
     issue_id: ISSUE_ID_SCHEMA.describe("Linear issue identifier whose claims should be released"),
     session_id: SESSION_ID_SCHEMA,
-    all_sessions: z.boolean().optional().describe("If true, release every session's claims on this issue, not just yours (default: false — only release your own)"),
   },
-  safe(async ({ issue_id, session_id, all_sessions }) => {
-    const released = openStore().release(issue_id, all_sessions ? null : session_id);
+  safe(async ({ issue_id, session_id }) => {
+    // Own claims only: the model can't be trusted to free another session's. A human uses `scoped release`.
+    const released = openStore().release(issue_id, session_id);
     if (released.length) notify(issue_id, "release", released, session_id, process.cwd());
     return text({ released });
   })
@@ -119,9 +119,10 @@ server.tool(
   })
 );
 
-function shutdown() {
+async function shutdown() {
   try {
     store?.close();
+    await drain();
   } finally {
     process.exit(0);
   }

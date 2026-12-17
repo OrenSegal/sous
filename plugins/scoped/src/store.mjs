@@ -53,8 +53,9 @@ export class SchemaError extends Error {}
 
 export class ClaimStore {
   constructor(dbFile = configuredDbPath()) {
-    if (dbFile !== ":memory:") fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+    if (dbFile !== ":memory:") fs.mkdirSync(path.dirname(dbFile), { recursive: true, mode: 0o700 });
     this.path = dbFile;
+    if (dbFile !== ":memory:" && !fs.existsSync(dbFile)) fs.closeSync(fs.openSync(dbFile, "a", 0o600)); // claims db: owner-only from birth
     this.db = new DatabaseSync(dbFile);
     try {
       // Hook processes and the MCP server write to this file from separate processes. Without a

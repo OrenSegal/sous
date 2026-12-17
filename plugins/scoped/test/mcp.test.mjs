@@ -73,3 +73,13 @@ test("server: on a Node without node:sqlite it exits with one clear line, stdout
   assert.match(r.stderr.toString(), /node:sqlite is unavailable.*22\.13/);
   assert.doesNotMatch(r.stderr.toString(), /at ModuleLoader|ERR_UNKNOWN_BUILTIN_MODULE.*\n\s+at /);
 });
+
+test("server: release frees only the caller's claims, even when all_sessions is passed", async () => {
+  const s = server({ SCOPED_DB: path.join(tmp(), "c.db") });
+  await s.initialize();
+  await s.call("claim", { issue_id: "ENG-1", file_paths: ["/repo/a.js"], session_id: "session-a" });
+  await s.call("release", { issue_id: "ENG-1", session_id: "session-b", all_sessions: true });
+  const status = await s.call("status", {});
+  assert.equal(JSON.parse(status.result.content[0].text).active_claims, 1);
+  await s.close();
+});
