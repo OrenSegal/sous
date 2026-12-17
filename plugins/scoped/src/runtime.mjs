@@ -33,19 +33,28 @@ export async function readStdin() {
 // `windowMs`. Used to say something once per session even when the same hook runs twice in
 // parallel (plugin and settings.json both registering it). Lives in the OS temp dir so it
 // works when HOME is not writable; on any fs error it answers true (better a repeat than silence).
+// Markers live in a per-user 0700 dir (verified: owned by us, not a symlink) and are only ever
+// created with O_EXCL, so another local user can neither pre-create one nor redirect a write.
+// A stale marker is unlinked and re-created, so of two racing callers exactly one wins.
 export function firstWithin(key, windowMs) {
-  const marker = path.join(os.tmpdir(), `scoped-once-${crypto.createHash("sha256").update(key).digest("hex").slice(0, 24)}`);
   try {
-    fs.writeFileSync(marker, String(Date.now()), { flag: "wx" });
-    return true;
-  } catch (err) {
-    if (err.code !== "EEXIST") return true;
-  }
-  try {
-    const age = Date.now() - fs.statSync(marker).mtimeMs;
-    if (age < windowMs) return false;
-    fs.writeFileSync(marker, String(Date.now()));
-    return true;
+    const uid = process.getuid?.();
+    const dir = path.join(os.tmpdir(), `scoped-once-${uid ?? "u"}`);
+    fs.mkdirSync(dir, { mode: 0o700, recursive: true });
+    const st = fs.lstatSync(dir);
+    if (!st.isDirectory() || (uid !== undefined && st.uid !== uid)) return true;
+    const marker = path.join(dir, crypto.createHash("sha256").update(key).digest("hex").slice(0, 24));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        fs.closeSync(fs.openSync(marker, "wx", 0o600));
+        return true;
+      } catch (err) {
+        if (err.code !== "EEXIST") return true;
+      }
+      if (Date.now() - fs.lstatSync(marker).mtimeMs < windowMs) return false;
+      fs.unlinkSync(marker);
+    }
+    return false;
   } catch {
     return true;
   }

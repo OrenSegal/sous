@@ -123,6 +123,8 @@ All optional. Set them in the environment Claude Code starts with; hooks inherit
 | `SCOPED_FAIL_CLOSED` | unset | `1` makes an internal hook error deny the edit instead of allowing it |
 | `SCOPED_HOOK_MS` | `1000` | `scoped doctor`'s hook latency budget; over it is a warning |
 | `SCOPED_MCP_TIMEOUT_MS` | `60000` | How long `scoped doctor` waits for the MCP server, including a first-start install |
+| `SCOPED_LINEAR_ISSUES` | unset (any issue) | Comma list of Linear issues scoped may comment on; other issues are never posted to. Comments are retried once on 429/5xx |
+| `SCOPED_MAX_SKIPS` | unset | Development: `npm test` fails if more than this many tests skip |
 | `SCOPED_DEBUG` | unset | Stack traces instead of one-line errors on stderr |
 | `LINEAR_API_KEY` | unset | Linear comments on explicit `claim`/`release` (MCP server environment) |
 

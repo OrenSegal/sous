@@ -16,9 +16,9 @@ export function appendBlock({ tool, file, requester, holder, issue }) {
   const log = blockLogPath();
   if (!log) return;
   try {
-    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
     const line = [Math.floor(Date.now() / 1000), tool, file, String(requester).slice(0, 8), String(holder).slice(0, 8), issue].map(clean).join("\t");
-    fs.appendFileSync(log, line + "\n");
+    fs.appendFileSync(log, line + "\n", { mode: 0o600 });
   } catch {
     // Observability must never break enforcement.
   }

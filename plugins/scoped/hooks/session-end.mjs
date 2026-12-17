@@ -7,8 +7,10 @@
 import { validSessionId } from "../src/config.mjs";
 import { readStdin, sqliteProblem } from "../src/runtime.mjs";
 
+let sid = "<session>";
 try {
   const { session_id } = JSON.parse(await readStdin()) ?? {};
+  if (validSessionId(session_id)) sid = session_id;
   if (!validSessionId(session_id)) throw new Error("session_id is not a Claude Code session id");
   const problem = await sqliteProblem();
   if (problem) throw new Error(problem);
@@ -20,5 +22,5 @@ try {
     store.close();
   }
 } catch (err) {
-  console.error(`[scoped] session-end: ${err?.message ?? err}; claims will expire by TTL`);
+  console.error(`[scoped] session-end: ${err?.message ?? err}; claims may linger until their TTL; free them with \`scoped release ${String(sid).slice(0, 8)}\``);
 }

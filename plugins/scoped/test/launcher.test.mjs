@@ -1,7 +1,7 @@
 // The plugin's MCP launcher, run the way Claude Code runs it: the command and args from
 // plugin.json's mcpServers with ${CLAUDE_PLUGIN_ROOT} substituted, from a plugin checkout that has no
 // node_modules. npm is replaced by a fake on PATH so these run offline; the one test that uses
-// the real registry is gated behind SCOPED_NETWORK_TESTS=1.
+// the real registry runs by default; SCOPED_OFFLINE=1 skips it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -180,8 +180,8 @@ test("launcher: a Node without node:sqlite gets the version message, not a stack
   assert.match(r.stderr.toString(), /node:sqlite is unavailable.*Node >= 22\.13/);
 });
 
-test("launcher: real install from the registry into CLAUDE_PLUGIN_DATA (SCOPED_NETWORK_TESTS=1)", async (t) => {
-  if (process.env.SCOPED_NETWORK_TESTS !== "1") return t.skip("set SCOPED_NETWORK_TESTS=1");
+test("launcher: real install from the registry into CLAUDE_PLUGIN_DATA (skip with SCOPED_OFFLINE=1)", async (t) => {
+  if (process.env.SCOPED_OFFLINE === "1") return t.skip("SCOPED_OFFLINE=1");
   const plugin = pluginCopy();
   t.after(() => chmodTree(plugin, true));
   const data = tmp();

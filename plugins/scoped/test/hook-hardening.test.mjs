@@ -222,3 +222,46 @@ test("session-end never fails the end of a session: bad input, a malformed id, a
     assert.equal(r.stdout, "");
   }
 });
+
+test("db and block log are owner-only", async (t) => {
+  if (process.platform === "win32") return t.skip("POSIX modes");
+  const home = tmp();
+  await run(PRETOOL, edit("aaaaaaaa-1111", "/repo/a.js"), { home });
+  await run(PRETOOL, edit("bbbbbbbb-2222", "/repo/a.js"), { home });
+  const mode = (p) => fs.statSync(p).mode & 0o777;
+  assert.equal(mode(path.join(home, ".scoped")), 0o700);
+  assert.equal(mode(path.join(home, ".scoped", "claims.db")) & 0o077, 0);
+  assert.equal(mode(path.join(home, ".scoped", "blocks.tsv")), 0o600);
+});
+
+test("a planted symlink at the dedupe marker is not followed", async (t) => {
+  if (process.platform === "win32") return t.skip("symlinks");
+  const home = tmp();
+  const { firstWithin } = await import("../src/runtime.mjs");
+  const dir = path.join(home, `scoped-once-${process.getuid()}`);
+  const victim = path.join(home, "victim");
+  fs.writeFileSync(victim, "keep");
+  const prev = process.env.TMPDIR;
+  process.env.TMPDIR = home;
+  try {
+    assert.equal(firstWithin("k", 1000), true);
+    assert.equal(firstWithin("k", 1000), false, "second call inside the window is suppressed");
+    const marker = path.join(dir, fs.readdirSync(dir)[0]);
+    fs.unlinkSync(marker);
+    fs.symlinkSync(victim, marker);
+    firstWithin("k", 1000);
+    assert.equal(fs.readFileSync(victim, "utf8"), "keep");
+  } finally {
+    if (prev === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = prev;
+  }
+});
+
+test("a failed session-end tells the user how to free the claims", async () => {
+  const home = tmp();
+  fs.mkdirSync(path.join(home, ".scoped"));
+  fs.writeFileSync(path.join(home, ".scoped", "claims.db"), "garbage".repeat(500));
+  const r = await run(SESSION_END, { session_id: "abcdef12-0000" }, { home });
+  assert.equal(r.code, 0);
+  assert.match(r.stderr, /scoped release abcdef12/);
+});
