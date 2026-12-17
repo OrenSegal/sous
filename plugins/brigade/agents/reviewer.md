@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reviews a diff it did not write against the spec, the project's standards and the stack profile, and returns ranked findings with a failing scenario each. Use after build and verify, and for audits. Read-only.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash(rg:*), Bash(git grep:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git status:*)
 model: opus
 ---
 

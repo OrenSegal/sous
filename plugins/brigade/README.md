@@ -4,6 +4,8 @@ A kitchen brigade gives every cook one station and one standard. brigade does th
 
 `sous` guards what an agent may run. brigade organizes what it should do.
 
+Boundary: brigade ships no skill for judging or pruning test code. That belongs to sous `test-audit` and `prune-tests`; brigade's verifier only runs the stack's ladder and reports executed test counts.
+
 ## Why
 
 A strong model looks fast because it quietly fills in whatever the instructions left out. A cheap model can't, so every gap becomes a mistake. Most teams answer that by running the strong model on everything. brigade answers it by closing the gaps: a failing test, a reference file, a command that says pass or fail. Once a task is that concrete, a cheaper model does it just as well.

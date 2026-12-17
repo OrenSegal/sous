@@ -1,7 +1,7 @@
 ---
 name: scout
 description: Finds where something lives across many files and returns file:line evidence, not conclusions. Use for "where is X handled", "what calls Y", "which files touch Z" before the leader reads the matched spans itself. Read-only.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash(rg:*), Bash(git grep:*), Bash(git ls-files:*), Bash(git log:*)
 model: haiku
 ---
 

@@ -34,7 +34,7 @@ Entry shape (documented subset -- anything else under `packs:` is a loud error):
     packs:
       - source: packs/local-rules              # repo-relative path
       - source: ~/packs/kk-style               # ~ or absolute path
-      - source: https://github.com/o/r         # git URL: ref required
+      - source: https://github.com/o/r         # git URL (https/ssh only): ref required
         ref: v1.2.0                            # tag, sha, or branch
         path: packs                            # optional subfolder (git only)
         pack: [rails, inertia]                 # one id, a list, or omit = all
@@ -532,6 +532,11 @@ def resolve_entry(entry: dict, repo_root: str, roots: list, warnings: list, erro
         if ref.startswith("-") or source.startswith("-"):
             errors.append(f"{label}: git source/ref may not begin with `-`")
             return
+        if re.match(r"^(http|git|file)://", source):
+            errors.append(f"{label}: git source `{source}` must use https://, ssh:// or user@host:path (plain-text and local transports are refused)")
+            return
+        if not re.fullmatch(r"[0-9a-f]{40}", ref):
+            warnings.append(f"{label}: ref `{ref}` is not pinned to a commit sha; the rules it serves can change under you")
         checkout = resolve_git_source(source, ref, warnings, label)
         if checkout is None:
             if tree:

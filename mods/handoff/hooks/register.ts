@@ -14,6 +14,34 @@ const EXCLUDE = [
   '.netrc', '*/.netrc', '*service-account*.json', '*.p12', '*.pfx',
 ].map(p => `:(exclude)${p}`)
 
+// Content scan: a file whose added lines look like a credential is dropped whole,
+// like the name denylist does. Patterns are deliberately narrow (known token shapes,
+// private-key blocks, a quoted secret-named assignment) to keep false drops rare.
+const SECRET_LINE = new RegExp([
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----',
+  '\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b',
+  '\\bgh[pousr]_[A-Za-z0-9]{30,}',
+  '\\bgithub_pat_[A-Za-z0-9_]{30,}',
+  '\\bsk-[A-Za-z0-9_-]{20,}',
+  '\\bxox[abprs]-[A-Za-z0-9-]{10,}',
+  '\\bAIza[0-9A-Za-z_-]{35}',
+  '\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.',
+  '(?:secret|token|passw(?:or)?d|api[_-]?key|private[_-]?key)["\']?\\s*[:=]\\s*["\'][^"\'\\s]{12,}["\']',
+].join('|'), 'i')
+
+// Returns [patch without secret-bearing files, names dropped].
+export function scrubPatch(patch: string): [string, string[]] {
+  const dropped: string[] = []
+  const kept = patch.split(/^(?=diff --git )/m).filter(sec => {
+    const hit = sec.startsWith('diff --git ') && sec.split('\n').some(l => l.startsWith('+') && !l.startsWith('+++') && SECRET_LINE.test(l))
+    if (hit) dropped.push(/^diff --git a\/(.*?) b\//.exec(sec)?.[1] ?? 'unknown')
+
+    return !hit
+  })
+
+  return [kept.join(''), dropped]
+}
+
 // Over the cap, cut where git apply can still read the patch: before the first
 // file that doesn't fit, else (one file over the cap) before its first hunk that
 // doesn't, and say in a trailing comment line what was left out. Returns
@@ -73,7 +101,8 @@ export const register: Register = on => {
       const head = await git(['rev-parse', '--short', 'HEAD'])
       const files = await read($, filesAtom)
       const root = await $.session.root()
-      const [capped, cutNote] = patch && patch.exitCode === 0 ? capPatch(patch.stdout) : ['', '']
+      const [clean, leaked] = patch && patch.exitCode === 0 ? scrubPatch(patch.stdout) : ['', []]
+      const [capped, cutNote] = capPatch(clean)
       const dir = `${root}/.claude/handoff`
       const md = [
         '# Handoff',
@@ -91,6 +120,7 @@ export const register: Register = on => {
         '',
         '## Resume',
         '1. Read this file, then `LATEST.patch` for the full diff (secret-looking files excluded).',
+        ...(leaked.length ? [`   Left out because their content looks like a credential: ${leaked.join(', ')}.`] : []),
         ...(cutNote ? [`   ${cutNote}`] : []),
         '2. Run the project checks before trusting the changes.',
         '3. `git apply --check .claude/handoff/LATEST.patch` shows whether the patch still applies.',
