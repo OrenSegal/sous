@@ -111,7 +111,7 @@ sous_guard() {
       done < <(tail -n 8 "$log" 2>/dev/null)
     fi
     [[ $repeats -ge 1 ]] && shown="$shown Blocked at least $((repeats + 1)) times for the same reason in the last two minutes. Stop retrying this; ask the user how they want to proceed."
-    # Private modes; one generation of rotation at 1 MB; old per-day counters pruned. A log that can't be written is said so.
+    # why: private modes; one generation of rotation at 1 MB; old per-day counters pruned. A log that can't be written is said so.
     local dir=${log%/*}; [[ $log == */* ]] || dir=.
     if ! (
       umask 077
