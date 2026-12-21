@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+### Security
+
+- git runs with `core.fsmonitor=false` and `core.hooksPath=/dev/null`, so a scanned repo can't run its own code.
+- The audit log and lock are 0600 and the log folder is 0700. The busy message names the process holding the lock.
+
 ## 0.1.2
 
 ### Changed

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.0
+
+- The MCP `release` tool frees only the caller's claims. Its `all_sessions` argument is removed; use `scoped release` in a terminal.
+- Dedupe markers live in a per-user 0700 folder and are never written through a symlink. Data files are 0600.
+- Linear comments need `SCOPED_LINEAR_ISSUES`, an allowlist of issue ids. They retry once on 429 and 5xx.
+- A failed `SessionEnd` hook prints the release command to run.
+
 ## v0.5.1
 
 - A `claim` on a file the same session already holds moves it to the new issue, so `release` of that issue frees it. Before, after a hook claim, `claim(ENG-1)` then `release(ENG-1)` freed nothing. The hook's own re-claim on the next edit leaves the issue alone.

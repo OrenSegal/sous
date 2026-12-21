@@ -29,6 +29,9 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           [ "$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')" = "$v" ] \
             || { echo "::error::plugin.json is not $v"; exit 1; }
+      - name: a changed plugin has a new version
+        # `claude plugin update` skips a plugin whose version did not change
+        run: python3 lib/stale_versions.py
       - name: notes from CHANGELOG.md
         run: |
           v="${GITHUB_REF_NAME#v}"
