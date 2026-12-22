@@ -9,13 +9,13 @@
       "name": "sous",
       "source": "./",
       "description": "sous-guard PreToolUse hook, the test-audit and prune-tests skills and tests-ran. Run `sous install` for permissions, sandbox and ask gates.",
-      "version": "0.4.0"
+      "version": "0.5.0"
     },
     {
       "name": "cited",
       "source": "./plugins/cited",
       "description": "Re-fetches every cited source and flags claims whose words, numbers or names are not on the page.",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "author": {
         "name": "Oren Segal"
       },
@@ -25,7 +25,7 @@
       "name": "scoped",
       "source": "./plugins/scoped",
       "description": "File claims between concurrent Claude Code sessions, enforced by a PreToolUse hook.",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "author": {
         "name": "Oren Segal"
       },
@@ -35,7 +35,7 @@
       "name": "deuce",
       "source": "./plugins/deuce",
       "description": "Post-merge cleanup: finds merged branches, dry-runs the sweep, then removes worktrees and local and remote branches on approval, with an audit log and undo.",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "author": {
         "name": "Oren Segal"
       },
@@ -45,7 +45,7 @@
       "name": "architecture-lint",
       "source": "./plugins/architecture-lint",
       "description": "Module-boundary linter with a ratchet baseline: fails CI only when the count of forbidden imports or singletons grows.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Oren Segal"
       },
@@ -55,7 +55,7 @@
       "name": "handoff",
       "source": "./mods/handoff",
       "description": "Mod: after each turn that changes the tree, writes .claude/handoff/LATEST.md and LATEST.patch (secret-looking files excluded) for the next session.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "blast-shield",
@@ -71,7 +71,7 @@
       "name": "brigade",
       "source": "./plugins/brigade",
       "description": "Routes each piece of work to the cheapest model that can do it safely, checks it with a verify ladder per stack, and turns mistakes into tests, rules or notes.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": {
         "name": "Oren Segal"
       },

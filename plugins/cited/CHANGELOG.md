@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
+
+This version is the copy in the sous repo. It is not the `v0.5.1` tag of OrenSegal/cited.
+
+### Security
+
+- A source whose address can't be resolved first is refused, also behind a proxy, and the connected address is checked again after every connect.
+- Archive lookups send scheme, host and path only, so a token in a query string stays out of them.
+- The cache folder is 0700 and is ignored when another user owns it or can write to it.
+- 60 seconds in total per URL, and a host that fails three times is skipped for the rest of the run.
 
 ### Added
 

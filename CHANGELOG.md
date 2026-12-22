@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+Security fixes from 2026-12-16 and 12-17. They were on `main`, but `claude plugin update` skips a plugin whose version did not change, so installed copies did not get them until this release.
+
+- cited 0.5.1: a source whose address can't be resolved first is refused, and the connected address is checked again after every connect. Archive lookups send only scheme, host and path. The cache folder is private to the user. Each URL has a 60 second limit, and a host that fails three times is skipped.
+- scoped 0.6.0: the MCP `release` tool frees only the caller's own claims, and its `all_sessions` argument is gone (use `scoped release`). Data files are 0600. Linear comments need `SCOPED_LINEAR_ISSUES` set.
+- deuce 0.1.3: git runs with `core.fsmonitor` and `core.hooksPath` off, so a repo can't run its own code during a scan. The audit log and lock are 0600.
+- architecture-lint 1.2.1: warns when `ARCH_LINT_BASELINE_FILE` is set.
+- brigade 0.1.1: the scout and reviewer agents lose unrestricted Bash, and `packs-resolve` refuses http, git and file sources.
+- handoff 0.1.2: the patch drops a file whose added lines hold credentials, not only one with a secret-looking name.
+- Guard: the agent guard blocks when it can't read its input or `jq` is missing. A `sous.rules` line that lifts a block says so in the session. The block log and counters are private to the user, and the log rotates at 1 MB.
+- CLI: `install` and `uninstall` hold a project lock and write atomically. `marketplace-check` refuses http, git and ext sources.
+- Release: the workflow fails when a listed plugin changed after its version was last set.
+
+Everything else since 0.4.0:
 
 - `evals/recall.md`: the false-hold rate and the recall rows with 95% intervals (2 in 21,134 Bash calls is 0.95 per 10,000, 0.1 to 3.4 plausible; Blast Shield held 22 of 52 OpenWorker ask/deny rows, the guard alone 13, either 27), and a run of the guard on the 7 secret-read rows the benchmark lists as not held: it blocks 5 and misses `security find-generic-password -s github.com -w` and `kubectl config view --raw`. No LLM; `python3 evals/recall.py`. The guard is unchanged.
 - Repo drift fixes itself: the checks that versions, the demo capture, the suite lists and `--help` agree moved from `tests/install.test.sh` into `lib/sous_drift.py`, which runs in under a second as CI's first job. `python3 lib/sous_drift.py --fix` rewrites what a machine can decide and names the rest (CHANGELOG entry, README concept line and toolkit table, `--help`). On a pull request from this repo, the `drift-fix` workflow runs the fix, commits it to the branch and starts CI on that commit. A fix under `.github/` can't be pushed with `GITHUB_TOKEN`, so that one fails with the command to run.
